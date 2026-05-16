@@ -1,6 +1,26 @@
 require('dotenv').config();
+
+// ==========================================
+// VALIDACIÓN DE VARIABLES DE ENTORNO
+// ==========================================
+const requiredEnvVars = ['JWT_SECRET'];
+const missingEnvVars = requiredEnvVars.filter(envVar => !process.env[envVar]);
+
+if (missingEnvVars.length > 0) {
+    console.error('====================================================');
+    console.error(' ERROR CRÍTICO: Faltan variables de entorno requeridas');
+    console.error('====================================================');
+    console.error(` Las siguientes variables no están definidas:`);
+    missingEnvVars.forEach(envVar => console.error(` - ${envVar}`));
+    console.error(' Configure estas variables en su archivo .env o entorno de despliegue antes de iniciar.');
+    console.error('====================================================');
+    process.exit(1); // Detener la aplicación con código de error
+}
+
 const express = require('express');
 const cors = require('cors');
+const helmet = require('helmet');
+const rateLimit = require('express-rate-limit');
 
 // Rutas
 const healthRoutes = require('./routes/health');
@@ -18,6 +38,22 @@ const settingsRoutes = require('./routes/settings.routes');
 const errorHandler = require('./middlewares/error.middleware');
 
 const app = express();
+
+// ==========================================
+// SEGURIDAD GLOBAL
+// ==========================================
+// Helmet para protección de cabeceras HTTP
+app.use(helmet());
+
+// Rate Limiting Global
+const globalLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000, // 15 minutos
+    max: 100, // Limita a 100 peticiones por ventana de 15 min por IP
+    message: { success: false, error: 'Demasiadas peticiones desde esta IP, por favor intente de nuevo en 15 minutos.' },
+    standardHeaders: true, // Retorna los headers de RateLimit
+    legacyHeaders: false, // Deshabilita headers `X-RateLimit-*`
+});
+app.use(globalLimiter);
 
 // Configuración de CORS dinámico para producción y local
 const frontendUrl = (process.env.FRONTEND_URL || 'http://localhost:5173').replace(/\/+$/, '');
