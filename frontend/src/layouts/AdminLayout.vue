@@ -1,64 +1,38 @@
 <template>
-  <div class="flex h-screen bg-gray-100 font-sans antialiased text-gray-900">
-    <!-- Sidebar -->
-    <aside class="w-64 bg-gray-900 text-white flex-col hidden md:flex shadow-2xl">
-      <div class="p-6 bg-gray-900 border-b border-gray-800 flex items-center justify-center">
-        <h1 class="text-xl font-black tracking-tighter uppercase italic">Almacen <span class="text-primary-400 font-black">Montt</span></h1>
-      </div>
-      <nav class="flex-1 p-4 space-y-1 overflow-y-auto">
-        <router-link to="/admin" exact-active-class="bg-primary-600 text-white font-bold shadow-lg shadow-primary-900/20" class="flex items-center px-4 py-3 rounded-xl hover:bg-gray-800 transition-all group">
-           Dashboard
+  <div class="min-h-[100dvh] bg-stone-50 text-stone-900 md:flex md:h-[100dvh]">
+    <aside class="hidden w-56 shrink-0 flex-col border-r border-stone-200 bg-white md:flex">
+      <p class="px-5 py-5 text-lg font-bold tracking-tight">Almacén Mont</p>
+      <nav aria-label="Panel" class="flex flex-1 flex-col gap-1 overflow-y-auto px-3">
+        <router-link v-for="link in navigation" :key="link.to" :to="link.to" exact-active-class="bg-[#e9efe3] text-[#214432]" class="rounded-lg px-3 py-3 text-sm font-semibold hover:bg-stone-100">
+          {{ link.label }}
         </router-link>
-        <router-link to="/admin/products" active-class="bg-primary-600 text-white font-bold shadow-lg shadow-primary-900/20" class="flex items-center px-4 py-3 rounded-xl hover:bg-gray-800 transition-all group">
-           Productos
-        </router-link>
-        <router-link to="/admin/categories" active-class="bg-primary-600 text-white font-bold shadow-lg shadow-primary-900/20" class="flex items-center px-4 py-3 rounded-xl hover:bg-gray-800 transition-all group">
-           Categorías
-        </router-link>
-        <router-link to="/admin/brands" active-class="bg-primary-600 text-white font-bold shadow-lg shadow-primary-900/20" class="flex items-center px-4 py-3 rounded-xl hover:bg-gray-800 transition-all group">
-           Marcas
-        </router-link>
-        <router-link to="/admin/suppliers" active-class="bg-primary-600 text-white font-bold shadow-lg shadow-primary-900/20" class="flex items-center px-4 py-3 rounded-xl hover:bg-gray-800 transition-all group">
-           Proveedores
-        </router-link>
-        <router-link v-if="authStore.user?.role === 'admin'" to="/admin/users" active-class="bg-primary-600 text-white font-bold shadow-lg shadow-primary-900/20" class="flex items-center px-4 py-3 rounded-xl hover:bg-gray-800 transition-all group">
-           Usuarios
-        </router-link>
-        
-        <div class="pt-4 mt-4 border-t border-gray-800"></div>
-
-        <router-link to="/admin/settings" active-class="bg-primary-600 text-white font-bold shadow-lg shadow-primary-900/20" class="flex items-center px-4 py-3 rounded-xl hover:bg-gray-800 transition-all group">
-           Configuración
-        </router-link>
-        
-        <router-link to="/" class="flex items-center px-4 py-3 text-xs rounded-xl hover:bg-gray-800 transition-all text-gray-500 mt-8 border border-gray-800 border-dashed">
-           <span class="mr-3 opacity-50">⬅️</span> Ver Catálogo Público
-        </router-link>
+        <router-link to="/" class="rounded-lg px-3 py-3 text-sm font-semibold text-stone-600 hover:bg-stone-100">Ver tienda</router-link>
       </nav>
-      <div class="p-4 border-t border-gray-800 bg-gray-900/50">
-        <button @click="logout" class="w-full flex items-center px-4 py-3 text-red-400 hover:bg-red-500/10 rounded-xl transition-all font-bold text-sm">
-          Cerrar Sesión
-        </button>
-      </div>
+      <button type="button" class="m-3 min-h-11 rounded-lg px-3 text-left text-sm font-semibold text-stone-700 hover:bg-stone-100" @click="logout">Cerrar sesión</button>
     </aside>
 
-    <!-- Main content -->
-    <div class="flex-1 flex flex-col overflow-hidden">
-      <!-- Navbar superior -->
-      <header class="bg-white shadow-sm border-b border-gray-200 z-10">
-        <div class="px-8 py-4 flex justify-between items-center">
-          <div class="flex items-center md:hidden">
-             <h1 class="text-lg font-black tracking-tighter uppercase italic">A.<span class="text-primary-600 font-black">M</span></h1>
-          </div>
-          <div>
-             <span class="text-xs font-black text-gray-400 uppercase tracking-widest leading-none block">Sesión activa:</span>
-             <h2 class="text-sm font-bold text-gray-800">{{ authStore.user?.name }} <span class="bg-gray-100 text-[10px] px-2 py-0.5 rounded-full ml-2 text-gray-500 uppercase">{{ authStore.user?.role }}</span></h2>
-          </div>
+    <div class="min-w-0 flex-1 md:flex md:flex-col">
+      <header class="sticky top-0 z-20 flex min-h-16 items-center justify-between gap-3 border-b border-stone-200 bg-white px-3 sm:px-6">
+        <router-link to="/admin" class="text-base font-bold md:hidden">Panel</router-link>
+        <span class="hidden min-w-0 truncate text-sm font-medium text-stone-700 md:block">{{ authStore.user?.name }}</span>
+        <div class="flex items-center gap-2 md:hidden">
+          <router-link to="/admin/products" class="rounded-lg bg-[#e9efe3] px-3 py-3 text-sm font-semibold text-[#214432]">Productos</router-link>
+          <details ref="mobileMenu" class="relative">
+            <summary class="grid h-11 w-11 cursor-pointer list-none place-items-center rounded-lg border border-stone-300 [&::-webkit-details-marker]:hidden">
+              <Bars3Icon class="h-5 w-5" aria-hidden="true" />
+              <span class="sr-only">Menú del panel</span>
+            </summary>
+            <nav aria-label="Panel" class="absolute right-0 top-full mt-2 grid w-48 gap-1 rounded-xl border border-stone-200 bg-white p-1.5 shadow-lg">
+              <router-link v-for="link in navigation" :key="link.to" :to="link.to" exact-active-class="bg-[#e9efe3] text-[#214432]" class="rounded-lg px-3 py-3 text-sm font-semibold hover:bg-stone-100" @click="mobileMenu.open = false">
+                {{ link.label }}
+              </router-link>
+              <router-link to="/" class="rounded-lg px-3 py-3 text-sm font-semibold hover:bg-stone-100" @click="mobileMenu.open = false">Ver tienda</router-link>
+              <button type="button" class="min-h-11 rounded-lg px-3 text-left text-sm font-semibold hover:bg-stone-100" @click="logout">Cerrar sesión</button>
+            </nav>
+          </details>
         </div>
       </header>
-
-      <!-- Page content -->
-      <main class="flex-1 overflow-x-hidden overflow-y-auto bg-gray-50 p-8">
+      <main class="flex-1 p-3 sm:p-6 md:overflow-y-auto">
         <router-view />
       </main>
     </div>
@@ -66,14 +40,27 @@
 </template>
 
 <script setup>
+import { computed, ref } from 'vue';
 import { useRouter } from 'vue-router';
+import { Bars3Icon } from '@heroicons/vue/24/outline';
 import { useAuthStore } from '../stores/auth';
 
 const router = useRouter();
 const authStore = useAuthStore();
+const mobileMenu = ref(null);
 
-const logout = async () => {
+const navigation = computed(() => [
+  { to: '/admin', label: 'Inicio' },
+  { to: '/admin/products', label: 'Productos' },
+  { to: '/admin/categories', label: 'Categorías' },
+  { to: '/admin/brands', label: 'Marcas' },
+  { to: '/admin/suppliers', label: 'Proveedores' },
+  ...(authStore.user?.role === 'admin' ? [{ to: '/admin/users', label: 'Usuarios' }] : []),
+  { to: '/admin/settings', label: 'Configuración' }
+]);
+
+function logout() {
   authStore.logout();
   router.push('/login');
-};
+}
 </script>

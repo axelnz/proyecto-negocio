@@ -1,59 +1,25 @@
 <template>
-  <div class="min-h-screen bg-gray-50 flex flex-col justify-center py-12 sm:px-6 lg:px-8">
-    <div class="sm:mx-auto sm:w-full sm:max-w-md">
-      <h2 class="mt-6 text-center text-3xl font-extrabold text-gray-900 tracking-tight">Kiosco<span class="text-primary-600">Admin</span></h2>
-      <p class="mt-2 text-center text-sm text-gray-600">
-        Ingresa al panel de gestión
-      </p>
+  <main class="grid min-h-[100dvh] place-items-center bg-[#f8f7f3] px-3 py-6 text-stone-900">
+    <div class="w-full max-w-sm rounded-2xl border border-stone-200 bg-white p-4 sm:p-6">
+      <h1 class="mb-5 text-2xl font-bold tracking-tight">Ingresar al panel</h1>
+
+      <form class="space-y-4" @submit.prevent="handleLogin">
+        <p v-if="errorMessage" role="alert" class="rounded-lg bg-red-50 p-3 text-sm text-red-800">{{ errorMessage }}</p>
+        <label class="block">
+          <span class="mb-1 block text-sm font-semibold">Correo</span>
+          <input v-model="email" type="email" autocomplete="username" autocapitalize="none" required class="min-h-11 w-full rounded-lg border border-stone-300 px-3 text-base" />
+        </label>
+        <label class="block">
+          <span class="mb-1 block text-sm font-semibold">Contraseña</span>
+          <input v-model="password" type="password" autocomplete="current-password" required class="min-h-11 w-full rounded-lg border border-stone-300 px-3 text-base" />
+        </label>
+        <button :disabled="isLoading" type="submit" class="min-h-12 w-full rounded-xl bg-[#214432] px-4 font-semibold text-white hover:bg-[#163426] disabled:opacity-50">
+          {{ isLoading ? 'Ingresando…' : 'Ingresar' }}
+        </button>
+      </form>
+      <router-link to="/" class="mt-2 inline-flex min-h-11 items-center rounded-lg text-sm font-semibold text-[#214432] hover:underline">Volver a la tienda</router-link>
     </div>
-
-    <div class="mt-8 sm:mx-auto sm:w-full sm:max-w-md relative">
-      <div class="bg-white py-8 px-4 shadow-xl shadow-primary-500/10 sm:rounded-2xl sm:px-10 border border-gray-100 relative">
-        <form class="space-y-6" @submit.prevent="handleLogin">
-          
-          <!-- Alerta de Error -->
-          <div v-if="errorMessage" class="bg-red-50 border-l-4 border-red-500 p-4 rounded-md">
-            <div class="flex">
-              <div class="flex-shrink-0">
-                <span class="text-red-500 font-bold">!</span>
-              </div>
-              <div class="ml-3">
-                <p class="text-sm text-red-700">{{ errorMessage }}</p>
-              </div>
-            </div>
-          </div>
-
-          <div>
-            <label for="email" class="block text-sm font-medium text-gray-700"> Email </label>
-            <div class="mt-1">
-              <input v-model="email" id="email" type="email" required class="appearance-none block w-full px-4 py-3 border border-gray-300 rounded-xl shadow-sm placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm transition" placeholder="admin@kiosco.com" />
-            </div>
-          </div>
-
-          <div>
-            <label for="password" class="block text-sm font-medium text-gray-700"> Clave </label>
-            <div class="mt-1">
-              <input v-model="password" id="password" type="password" required class="appearance-none block w-full px-4 py-3 border border-gray-300 rounded-xl shadow-sm placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm transition" placeholder="******" />
-            </div>
-          </div>
-
-          <div class="flex items-center justify-between">
-            <div class="flex items-center">
-              <input id="remember-me" type="checkbox" class="h-4 w-4 text-primary-600 focus:ring-primary-500 border-gray-300 rounded cursor-pointer" />
-              <label for="remember-me" class="ml-2 block text-sm text-gray-900 cursor-pointer"> Recordarme </label>
-            </div>
-          </div>
-
-          <div>
-            <button :disabled="isLoading" type="submit" class="w-full flex justify-center py-3 border border-transparent rounded-xl shadow-sm text-sm font-bold text-white bg-primary-600 hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 transition-colors disabled:opacity-50">
-              <span v-if="!isLoading">Ingresar</span>
-              <span v-else>Cargando...</span>
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
-  </div>
+  </main>
 </template>
 
 <script setup>

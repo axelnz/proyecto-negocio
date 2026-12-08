@@ -1,9 +1,9 @@
 <template>
-  <div class="pb-24">
+  <div class="pb-20">
     <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4">
-      <h1 class="text-3xl font-black text-gray-900 tracking-tight">Gestión de Productos</h1>
-      <router-link to="/admin/products/new" class="bg-primary-600 hover:bg-primary-700 text-white px-6 py-3 rounded-xl font-bold shadow-lg transition-all hover:scale-[1.03] active:scale-95">
-        + Nuevo Producto
+      <h1 class="text-2xl font-bold tracking-tight">Productos</h1>
+      <router-link to="/admin/products/new" class="min-h-11 rounded-lg bg-[#214432] px-3 py-3 text-sm font-semibold text-white hover:bg-[#163426]">
+        + Nuevo producto
       </router-link>
     </div>
 
@@ -44,7 +44,33 @@
          <p class="text-gray-400 font-medium">Sincronizando inventario...</p>
       </div>
       
-      <div v-else class="overflow-x-auto">
+      <div v-else>
+      <ul class="divide-y divide-stone-200 lg:hidden" aria-label="Productos">
+        <li v-for="product in filteredProducts" :key="product.id" class="space-y-2 p-3">
+          <div class="flex items-start gap-2">
+            <label class="grid h-11 w-9 shrink-0 place-items-center rounded-lg">
+              <input type="checkbox" :checked="selectedIds.has(product.id)" :aria-label="`Seleccionar ${product.name}`"
+                class="h-5 w-5 accent-[#214432]" @change="toggleSelection(product.id)" />
+            </label>
+            <div class="min-w-0 flex-1 py-1">
+              <p class="break-words text-sm font-semibold">{{ product.name }}</p>
+              <p class="text-sm text-stone-600">${{ Number(product.price).toLocaleString('es-AR') }}</p>
+            </div>
+            <router-link :to="`/admin/products/${product.id}/edit`" :aria-label="`Editar ${product.name}`"
+              class="inline-flex min-h-11 shrink-0 items-center rounded-lg border border-stone-300 px-2 text-sm font-semibold hover:bg-stone-100">Editar</router-link>
+          </div>
+          <label class="ml-2 inline-flex items-center gap-2 text-sm font-medium text-stone-700">
+            Stock
+            <input type="number" min="0" step="1" inputmode="numeric" v-model.number="product.stock_actual"
+              :aria-label="`Stock de ${product.name}`" :disabled="updatingRows[product.id]?.loading"
+              class="min-h-11 w-20 rounded-lg border border-stone-300 px-2 text-base text-stone-900"
+              @blur="updateStock(product)" @keyup.enter="$event.target.blur()" />
+          </label>
+          <span v-if="updatingRows[product.id]?.success" role="status" class="ml-2 text-sm text-green-800">Guardado</span>
+        </li>
+      </ul>
+      <div v-if="!filteredProducts.length" class="px-4 py-8 text-center text-sm text-stone-600">Sin productos.</div>
+      <div v-else class="hidden overflow-x-auto lg:block">
         <table class="w-full text-left border-collapse whitespace-nowrap">
           <thead class="bg-gray-50/50 text-gray-400 border-b border-gray-100 uppercase text-[10px] font-black tracking-widest">
             <tr>
@@ -116,6 +142,7 @@
             </tr>
           </tbody>
         </table>
+        </div>
       </div>
     </div>
 
