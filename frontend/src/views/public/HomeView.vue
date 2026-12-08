@@ -1,8 +1,6 @@
 <template>
   <section aria-labelledby="catalog-title">
     <h1 id="catalog-title" class="sr-only">Productos</h1>
-    <p class="mb-3 text-sm font-medium tracking-tight text-gray-600 sm:mb-5 sm:text-lg">Lo que necesitás para tu casa, a un mensaje de distancia.</p>
-
     <div class="rounded-[1.75rem] border border-gray-100 bg-white p-3 shadow-xl sm:rounded-[2.5rem] sm:p-4">
       <div class="relative w-full max-w-sm">
         <MagnifyingGlassIcon aria-hidden="true" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500" />
@@ -31,7 +29,10 @@
 
     <div v-else-if="loadError" class="py-12 text-center">
       <p role="alert" class="text-gray-700">No pudimos cargar los productos.</p>
-      <button type="button" class="mt-2 min-h-11 rounded-lg px-3 font-semibold text-primary-600 underline" @click="fetchData">Reintentar</button>
+      <div class="mt-2 flex flex-wrap justify-center gap-2">
+        <button type="button" class="min-h-11 rounded-lg px-3 font-semibold text-primary-600 underline" @click="fetchData">Reintentar</button>
+        <a v-if="!isDemo" :href="demoUrl" class="inline-flex min-h-11 items-center rounded-lg px-3 font-semibold text-primary-600 underline">Abrir demo</a>
+      </div>
     </div>
 
     <div v-else-if="visibleProducts.length" class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
@@ -78,8 +79,8 @@
 <script setup>
 import { computed, inject, onMounted, ref, watchEffect } from 'vue';
 import { MagnifyingGlassIcon, PhotoIcon, PlusIcon } from '@heroicons/vue/24/outline';
-import axios from 'axios';
-import { API_URL } from '../../services/api';
+import api from '../../services/api';
+import { demoUrl, isDemo } from '../../services/demoMode';
 import { useCartStore } from '../../stores/cart';
 
 const products = ref([]);
@@ -114,8 +115,8 @@ async function fetchData() {
   loadError.value = false;
   try {
     const [productResponse, categoryResponse] = await Promise.all([
-      axios.get(`${API_URL}/public/products`),
-      axios.get(`${API_URL}/public/categories`)
+      api.get('/public/products'),
+      api.get('/public/categories')
     ]);
     products.value = productResponse.data.data;
     categories.value = categoryResponse.data.data;

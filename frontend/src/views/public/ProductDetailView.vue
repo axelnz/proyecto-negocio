@@ -43,8 +43,7 @@
 import { computed, inject, ref, watch, watchEffect } from 'vue';
 import { useRoute } from 'vue-router';
 import { ArrowLeftIcon, PhotoIcon } from '@heroicons/vue/24/outline';
-import axios from 'axios';
-import { API_URL } from '../../services/api';
+import api from '../../services/api';
 import { useCartStore } from '../../stores/cart';
 
 const route = useRoute();
@@ -72,7 +71,7 @@ watch(() => route.params.id, async (id, previousId, onCleanup) => {
   product.value = null;
 
   try {
-    const { data } = await axios.get(`${API_URL}/public/products/${id}`, { signal: request.signal });
+    const { data } = await api.get(`/public/products/${id}`, { signal: request.signal });
     if (request.signal.aborted) return;
     product.value = data.data;
     cartStore.refreshProducts([product.value]);

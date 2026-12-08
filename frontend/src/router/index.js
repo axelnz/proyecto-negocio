@@ -1,11 +1,12 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
+import { demoUrl, isDemo } from '../services/demoMode'
 
 import PublicLayout from '../layouts/PublicLayout.vue'
 import AdminLayout from '../layouts/AdminLayout.vue'
 
 const router = createRouter({
-  history: createWebHistory(import.meta.env.BASE_URL),
+  history: createWebHistory(isDemo ? demoUrl : import.meta.env.BASE_URL),
   routes: [
     {
       path: '/',
@@ -21,6 +22,7 @@ const router = createRouter({
       meta: { requiresAuth: true },
       children: [
         { path: '', name: 'admin-dashboard', component: () => import('../views/admin/DashboardView.vue') },
+        ...(isDemo ? [{ path: 'orders', name: 'demo-orders', component: () => import('../views/admin/DemoOrdersView.vue') }] : []),
         { path: 'categories', name: 'admin-categories', component: () => import('../views/admin/CategoriesView.vue') },
         { path: 'brands', name: 'admin-brands', component: () => import('../views/admin/BrandsView.vue') },
         { path: 'products', name: 'admin-products', component: () => import('../views/admin/ProductsView.vue') },
@@ -53,6 +55,7 @@ const router = createRouter({
 })
 
 router.beforeEach((to, from, next) => {
+  if (isDemo) return next(to.name === 'login' ? { name: 'admin-products' } : undefined)
   const authStore = useAuthStore()
   if (to.meta.requiresAuth && !authStore.isAuthenticated) {
     next({ name: 'login' })

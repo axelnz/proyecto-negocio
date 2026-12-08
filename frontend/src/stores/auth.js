@@ -1,10 +1,14 @@
 import { defineStore } from 'pinia';
 import api from '../services/api';
+import { storageKey } from '../services/demoMode';
+
+const userKey = storageKey('kiosco_user');
+const tokenKey = storageKey('kiosco_token');
 
 export const useAuthStore = defineStore('auth', {
   state: () => ({
-    user: JSON.parse(localStorage.getItem('kiosco_user')) || null,
-    token: localStorage.getItem('kiosco_token') || null,
+    user: JSON.parse(localStorage.getItem(userKey)) || null,
+    token: localStorage.getItem(tokenKey) || null,
   }),
   
   getters: {
@@ -20,8 +24,8 @@ export const useAuthStore = defineStore('auth', {
         this.token = token;
         this.user = user;
         
-        localStorage.setItem('kiosco_token', token);
-        localStorage.setItem('kiosco_user', JSON.stringify(user));
+        localStorage.setItem(tokenKey, token);
+        localStorage.setItem(userKey, JSON.stringify(user));
         
         return { success: true };
       } catch (error) {
@@ -34,8 +38,8 @@ export const useAuthStore = defineStore('auth', {
     logout() {
       this.token = null;
       this.user = null;
-      localStorage.removeItem('kiosco_token');
-      localStorage.removeItem('kiosco_user');
+      localStorage.removeItem(tokenKey);
+      localStorage.removeItem(userKey);
     }
   }
 });

@@ -38,6 +38,17 @@
         <textarea v-model="form.short_description" rows="2" class="product-field"></textarea>
       </label>
 
+      <div v-if="isDemo">
+        <label class="block">
+          <span class="field-label">Foto de prueba</span>
+          <input type="file" accept="image/jpeg,image/png,image/webp" class="product-field text-sm" @change="loadPhoto" />
+        </label>
+        <div v-if="photo" class="mt-2 flex items-center gap-2">
+          <img :src="photo" alt="Foto del producto" class="h-16 w-16 rounded-lg border border-gray-200 object-contain" />
+          <button type="button" class="min-h-11 px-2 text-sm font-semibold text-primary-700 underline" @click="photo = ''">Quitar foto</button>
+        </div>
+      </div>
+
       <label class="check-field">
         <input v-model="form.visible_en_web" type="checkbox" class="h-5 w-5 accent-primary-600" />
         Mostrar en la tienda
@@ -82,7 +93,7 @@
         </div>
       </details>
 
-      <button type="submit" :disabled="isSaving" class="min-h-12 w-full rounded-xl bg-primary-600 px-4 font-semibold text-white hover:bg-primary-700 disabled:opacity-50">
+      <button type="submit" :disabled="isSaving || isReadingPhoto" class="min-h-12 w-full rounded-xl bg-primary-600 px-4 font-semibold text-white hover:bg-primary-700 disabled:opacity-50">
         {{ isSaving ? 'Guardando…' : (isEditing ? 'Guardar cambios' : 'Crear producto') }}
       </button>
     </form>
@@ -95,6 +106,7 @@
 import { ref, reactive, onMounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import api from '../../services/api';
+import { isDemo } from '../../services/demoMode';
 import QuickCreateModal from '../../components/admin/QuickCreateModal.vue';
 
 const route = useRoute();
@@ -103,6 +115,8 @@ const router = useRouter();
 const isEditing = ref(false);
 const isSaving = ref(false);
 const feedback = ref(null);
+const photo = ref('');
+const isReadingPhoto = ref(false);
 
 // Colecciones para Selects
 const categories = ref([]);
@@ -208,6 +222,7 @@ const loadProductData = async (targetId) => {
       form.custom_label = p.custom_label || '';
       form.short_description = p.short_description || '';
       form.activo = !!p.activo;
+      if (isDemo) photo.value = p.photo || '';
    } catch (error) {
       showFeedback('error', 'No se pudo consultar el producto.');
    }
@@ -218,12 +233,43 @@ const showFeedback = (type, msg) => {
   if(type === 'success') setTimeout(() => feedback.value = null, 3000);
 };
 
+async function loadPhoto(event) {
+  const input = event.target;
+  const [file] = input.files;
+  if (!file || isReadingPhoto.value) return;
+
+  isReadingPhoto.value = true;
+  feedback.value = null;
+  let bitmap;
+  try {
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) throw new Error('Formato de foto inválido.');
+    bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, 800 / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    const context = canvas.getContext('2d', { alpha: false });
+    context.fillStyle = '#fff';
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    photo.value = canvas.toDataURL('image/jpeg', 0.8);
+  } catch {
+    showFeedback('error', 'Elegí una foto válida en JPG, PNG o WebP.');
+  } finally {
+    bitmap?.close();
+    input.value = '';
+    isReadingPhoto.value = false;
+  }
+}
+
 const saveProduct = async () => {
+   if (isSaving.value || isReadingPhoto.value) return;
    isSaving.value = true;
    feedback.value = null;
 
    try {
       const payload = { ...form };
+      if (isDemo) payload.photo = photo.value;
       if (!payload.category_id) payload.category_id = null;
       if (!payload.brand_id) payload.brand_id = null;
       if (!payload.supplier_id) payload.supplier_id = null;

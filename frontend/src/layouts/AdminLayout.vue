@@ -8,7 +8,7 @@
         </router-link>
         <router-link to="/" class="rounded-lg px-3 py-3 text-sm font-semibold text-gray-600 hover:bg-gray-100">Ver tienda</router-link>
       </nav>
-      <button type="button" class="m-3 min-h-11 rounded-lg px-3 text-left text-sm font-semibold text-gray-700 hover:bg-gray-100" @click="logout">Cerrar sesión</button>
+      <button v-if="!isDemo" type="button" class="m-3 min-h-11 rounded-lg px-3 text-left text-sm font-semibold text-gray-700 hover:bg-gray-100" @click="logout">Cerrar sesión</button>
     </aside>
 
     <div class="min-w-0 flex-1 md:flex md:flex-col">
@@ -17,6 +17,7 @@
         <span class="hidden min-w-0 truncate text-sm font-medium text-gray-700 md:block">{{ authStore.user?.name }}</span>
         <div class="flex items-center gap-2 md:hidden">
           <router-link to="/admin/products" class="rounded-lg bg-primary-50 px-3 py-3 text-sm font-semibold text-primary-600">Productos</router-link>
+          <router-link v-if="isDemo" to="/admin/orders" class="rounded-lg px-2 py-3 text-sm font-semibold text-primary-700">Pedidos</router-link>
           <details ref="mobileMenu" class="relative">
             <summary class="grid h-11 w-11 cursor-pointer list-none place-items-center rounded-lg border border-gray-300 [&::-webkit-details-marker]:hidden">
               <Bars3Icon class="h-5 w-5" aria-hidden="true" />
@@ -27,12 +28,13 @@
                 {{ link.label }}
               </router-link>
               <router-link to="/" class="rounded-lg px-3 py-3 text-sm font-semibold hover:bg-gray-100" @click="mobileMenu.open = false">Ver tienda</router-link>
-              <button type="button" class="min-h-11 rounded-lg px-3 text-left text-sm font-semibold hover:bg-gray-100" @click="logout">Cerrar sesión</button>
+              <button v-if="!isDemo" type="button" class="min-h-11 rounded-lg px-3 text-left text-sm font-semibold hover:bg-gray-100" @click="logout">Cerrar sesión</button>
             </nav>
           </details>
         </div>
       </header>
       <main class="flex-1 p-3 sm:p-6 md:overflow-y-auto">
+        <p v-if="isDemo" class="mb-3 text-xs font-semibold text-primary-700">Demo · datos de prueba</p>
         <router-view />
       </main>
     </div>
@@ -44,6 +46,7 @@ import { computed, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { Bars3Icon } from '@heroicons/vue/24/outline';
 import { useAuthStore } from '../stores/auth';
+import { isDemo } from '../services/demoMode';
 
 const router = useRouter();
 const authStore = useAuthStore();
@@ -52,11 +55,13 @@ const mobileMenu = ref(null);
 const navigation = computed(() => [
   { to: '/admin', label: 'Inicio' },
   { to: '/admin/products', label: 'Productos' },
+  ...(isDemo ? [{ to: '/admin/orders', label: 'Pedidos' }] : [
   { to: '/admin/categories', label: 'Categorías' },
   { to: '/admin/brands', label: 'Marcas' },
   { to: '/admin/suppliers', label: 'Proveedores' },
   ...(authStore.user?.role === 'admin' ? [{ to: '/admin/users', label: 'Usuarios' }] : []),
   { to: '/admin/settings', label: 'Configuración' }
+  ])
 ]);
 
 function logout() {

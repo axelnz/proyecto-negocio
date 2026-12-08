@@ -1,8 +1,11 @@
 import { defineStore } from 'pinia';
+import { storageKey } from '../services/demoMode';
+
+const cartKey = storageKey('cart_items');
 
 function readItems() {
   try {
-    const items = JSON.parse(localStorage.getItem('cart_items'));
+    const items = JSON.parse(localStorage.getItem(cartKey));
     return Array.isArray(items) ? items : [];
   } catch {
     return [];
@@ -87,7 +90,7 @@ export const useCartStore = defineStore('cart', {
     },
 
     saveToStorage() {
-      localStorage.setItem('cart_items', JSON.stringify(this.items));
+      localStorage.setItem(cartKey, JSON.stringify(this.items));
     }
   }
 });
