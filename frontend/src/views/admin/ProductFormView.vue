@@ -1,13 +1,13 @@
 <template>
   <div class="mx-auto max-w-2xl">
-    <router-link to="/admin/products" class="inline-flex min-h-11 items-center gap-2 rounded-lg text-sm font-semibold text-[#214432] hover:underline">
+    <router-link to="/admin/products" class="inline-flex min-h-11 items-center gap-2 rounded-lg text-sm font-semibold text-primary-600 hover:underline">
       <span aria-hidden="true">←</span> Productos
     </router-link>
     <h1 class="mb-4 text-2xl font-bold tracking-tight">{{ isEditing ? 'Editar producto' : 'Nuevo producto' }}</h1>
 
     <p v-if="feedback" role="status" :class="feedback.type === 'error' ? 'bg-red-50 text-red-800' : 'bg-green-50 text-green-800'" class="mb-3 rounded-lg p-3 text-sm">{{ feedback.msg }}</p>
 
-    <form @submit.prevent="saveProduct" class="space-y-4 rounded-2xl border border-stone-200 bg-white p-3 sm:p-5">
+    <form @submit.prevent="saveProduct" class="space-y-4 rounded-2xl border border-gray-200 bg-white p-3 sm:p-5">
       <label class="block">
         <span class="field-label">Nombre</span>
         <input v-model="form.name" type="text" required class="product-field" placeholder="Ej: Coca-Cola 1.5L" />
@@ -34,17 +34,17 @@
       </label>
 
       <label class="block">
-        <span class="field-label">Descripción <span class="font-normal text-stone-600">(opcional)</span></span>
+        <span class="field-label">Descripción <span class="font-normal text-gray-600">(opcional)</span></span>
         <textarea v-model="form.short_description" rows="2" class="product-field"></textarea>
       </label>
 
       <label class="check-field">
-        <input v-model="form.visible_en_web" type="checkbox" class="h-5 w-5 accent-[#214432]" />
+        <input v-model="form.visible_en_web" type="checkbox" class="h-5 w-5 accent-primary-600" />
         Mostrar en la tienda
       </label>
 
-      <details class="border-t border-stone-200">
-        <summary class="flex min-h-11 cursor-pointer items-center py-2 text-sm font-semibold text-[#214432]">Más opciones <span aria-hidden="true" class="ml-2">⌄</span></summary>
+      <details class="border-t border-gray-200">
+        <summary class="flex min-h-11 cursor-pointer items-center py-2 text-sm font-semibold text-primary-600">Más opciones <span aria-hidden="true" class="ml-2">⌄</span></summary>
         <div class="grid gap-3 py-2 sm:grid-cols-2">
           <label class="min-w-0">
             <span class="field-label">Marca</span>
@@ -71,18 +71,18 @@
             <input v-model="form.custom_label" type="text" maxlength="50" placeholder="Ej: Nuevo" class="product-field" />
           </label>
           <label class="check-field">
-            <input v-model="form.activo" type="checkbox" class="h-5 w-5 accent-[#214432]" /> Activo
+            <input v-model="form.activo" type="checkbox" class="h-5 w-5 accent-primary-600" /> Activo
           </label>
           <label class="check-field">
-            <input v-model="form.destacado" type="checkbox" class="h-5 w-5 accent-[#214432]" /> Destacado
+            <input v-model="form.destacado" type="checkbox" class="h-5 w-5 accent-primary-600" /> Destacado
           </label>
           <label class="check-field">
-            <input v-model="form.en_promocion" type="checkbox" class="h-5 w-5 accent-[#214432]" /> En oferta
+            <input v-model="form.en_promocion" type="checkbox" class="h-5 w-5 accent-primary-600" /> En oferta
           </label>
         </div>
       </details>
 
-      <button type="submit" :disabled="isSaving" class="min-h-12 w-full rounded-xl bg-[#214432] px-4 font-semibold text-white hover:bg-[#163426] disabled:opacity-50">
+      <button type="submit" :disabled="isSaving" class="min-h-12 w-full rounded-xl bg-primary-600 px-4 font-semibold text-white hover:bg-primary-700 disabled:opacity-50">
         {{ isSaving ? 'Guardando…' : (isEditing ? 'Guardar cambios' : 'Crear producto') }}
       </button>
     </form>
@@ -258,9 +258,9 @@ onMounted(async () => {
   @apply mb-1 block text-sm font-semibold;
 }
 .product-field {
-  @apply min-h-11 w-full min-w-0 rounded-lg border border-stone-300 bg-white px-3 py-2 text-base;
+  @apply min-h-11 w-full min-w-0 rounded-lg border border-gray-300 bg-white px-3 py-2 text-base;
 }
 .check-field {
-  @apply flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border border-stone-300 p-3 text-sm font-medium;
+  @apply flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border border-gray-300 p-3 text-sm font-medium;
 }
 </style>

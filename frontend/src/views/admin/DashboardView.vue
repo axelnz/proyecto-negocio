@@ -64,7 +64,7 @@
        <span class="font-medium">{{ error }}</span>
     </div>
 
-    <router-link to="/admin/products/new" class="inline-flex min-h-12 items-center rounded-xl bg-[#214432] px-4 text-sm font-semibold text-white hover:bg-[#163426]">Nuevo producto</router-link>
+    <router-link to="/admin/products/new" class="inline-flex min-h-12 items-center rounded-xl bg-primary-600 px-4 text-sm font-semibold text-white hover:bg-primary-700">Nuevo producto</router-link>
       </div>
 </template>
 

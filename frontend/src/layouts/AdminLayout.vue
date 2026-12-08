@@ -1,33 +1,33 @@
 <template>
-  <div class="min-h-[100dvh] bg-stone-50 text-stone-900 md:flex md:h-[100dvh]">
-    <aside class="hidden w-56 shrink-0 flex-col border-r border-stone-200 bg-white md:flex">
+  <div class="min-h-[100dvh] bg-gray-50 text-gray-900 md:flex md:h-[100dvh]">
+    <aside class="hidden w-56 shrink-0 flex-col border-r border-gray-200 bg-white md:flex">
       <p class="px-5 py-5 text-lg font-bold tracking-tight">Almacén Mont</p>
       <nav aria-label="Panel" class="flex flex-1 flex-col gap-1 overflow-y-auto px-3">
-        <router-link v-for="link in navigation" :key="link.to" :to="link.to" exact-active-class="bg-[#e9efe3] text-[#214432]" class="rounded-lg px-3 py-3 text-sm font-semibold hover:bg-stone-100">
+        <router-link v-for="link in navigation" :key="link.to" :to="link.to" exact-active-class="bg-primary-50 text-primary-600" class="rounded-lg px-3 py-3 text-sm font-semibold hover:bg-gray-100">
           {{ link.label }}
         </router-link>
-        <router-link to="/" class="rounded-lg px-3 py-3 text-sm font-semibold text-stone-600 hover:bg-stone-100">Ver tienda</router-link>
+        <router-link to="/" class="rounded-lg px-3 py-3 text-sm font-semibold text-gray-600 hover:bg-gray-100">Ver tienda</router-link>
       </nav>
-      <button type="button" class="m-3 min-h-11 rounded-lg px-3 text-left text-sm font-semibold text-stone-700 hover:bg-stone-100" @click="logout">Cerrar sesión</button>
+      <button type="button" class="m-3 min-h-11 rounded-lg px-3 text-left text-sm font-semibold text-gray-700 hover:bg-gray-100" @click="logout">Cerrar sesión</button>
     </aside>
 
     <div class="min-w-0 flex-1 md:flex md:flex-col">
-      <header class="sticky top-0 z-20 flex min-h-16 items-center justify-between gap-3 border-b border-stone-200 bg-white px-3 sm:px-6">
+      <header class="sticky top-0 z-20 flex min-h-16 items-center justify-between gap-3 border-b border-gray-200 bg-white px-3 sm:px-6">
         <router-link to="/admin" class="text-base font-bold md:hidden">Panel</router-link>
-        <span class="hidden min-w-0 truncate text-sm font-medium text-stone-700 md:block">{{ authStore.user?.name }}</span>
+        <span class="hidden min-w-0 truncate text-sm font-medium text-gray-700 md:block">{{ authStore.user?.name }}</span>
         <div class="flex items-center gap-2 md:hidden">
-          <router-link to="/admin/products" class="rounded-lg bg-[#e9efe3] px-3 py-3 text-sm font-semibold text-[#214432]">Productos</router-link>
+          <router-link to="/admin/products" class="rounded-lg bg-primary-50 px-3 py-3 text-sm font-semibold text-primary-600">Productos</router-link>
           <details ref="mobileMenu" class="relative">
-            <summary class="grid h-11 w-11 cursor-pointer list-none place-items-center rounded-lg border border-stone-300 [&::-webkit-details-marker]:hidden">
+            <summary class="grid h-11 w-11 cursor-pointer list-none place-items-center rounded-lg border border-gray-300 [&::-webkit-details-marker]:hidden">
               <Bars3Icon class="h-5 w-5" aria-hidden="true" />
               <span class="sr-only">Menú del panel</span>
             </summary>
-            <nav aria-label="Panel" class="absolute right-0 top-full mt-2 grid w-48 gap-1 rounded-xl border border-stone-200 bg-white p-1.5 shadow-lg">
-              <router-link v-for="link in navigation" :key="link.to" :to="link.to" exact-active-class="bg-[#e9efe3] text-[#214432]" class="rounded-lg px-3 py-3 text-sm font-semibold hover:bg-stone-100" @click="mobileMenu.open = false">
+            <nav aria-label="Panel" class="absolute right-0 top-full mt-2 grid w-48 gap-1 rounded-xl border border-gray-200 bg-white p-1.5 shadow-lg">
+              <router-link v-for="link in navigation" :key="link.to" :to="link.to" exact-active-class="bg-primary-50 text-primary-600" class="rounded-lg px-3 py-3 text-sm font-semibold hover:bg-gray-100" @click="mobileMenu.open = false">
                 {{ link.label }}
               </router-link>
-              <router-link to="/" class="rounded-lg px-3 py-3 text-sm font-semibold hover:bg-stone-100" @click="mobileMenu.open = false">Ver tienda</router-link>
-              <button type="button" class="min-h-11 rounded-lg px-3 text-left text-sm font-semibold hover:bg-stone-100" @click="logout">Cerrar sesión</button>
+              <router-link to="/" class="rounded-lg px-3 py-3 text-sm font-semibold hover:bg-gray-100" @click="mobileMenu.open = false">Ver tienda</router-link>
+              <button type="button" class="min-h-11 rounded-lg px-3 text-left text-sm font-semibold hover:bg-gray-100" @click="logout">Cerrar sesión</button>
             </nav>
           </details>
         </div>
