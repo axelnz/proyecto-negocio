@@ -2,7 +2,7 @@
   <div class="flex min-h-screen flex-col bg-slate-50 text-gray-900">
     <header class="sticky top-0 z-20 bg-primary-600 shadow-2xl">
       <nav aria-label="Tienda" class="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:h-20 sm:px-6 lg:px-8">
-        <router-link to="/" :aria-label="settings.business_name" class="min-w-0 truncate rounded-md text-xl font-black uppercase italic leading-none tracking-tighter text-white focus-visible:outline-white sm:text-2xl">
+        <router-link to="/" :aria-label="settings.business_name" class="min-w-0 truncate rounded-md py-0.5 pe-2 text-lg font-black uppercase italic leading-tight tracking-tighter text-white focus-visible:outline-white min-[360px]:text-xl sm:text-2xl">
           <span aria-hidden="true">{{ storeName[0] }}<span class="text-primary-200">{{ storeName.slice(1).join(' ') }}</span></span>
         </router-link>
         <div class="flex shrink-0 items-center gap-2.5 sm:gap-4">
