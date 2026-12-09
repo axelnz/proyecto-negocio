@@ -17,7 +17,7 @@
         <span class="hidden min-w-0 truncate text-sm font-medium text-gray-700 md:block">{{ authStore.user?.name }}</span>
         <div class="flex items-center gap-2 md:hidden">
           <router-link to="/admin/products" class="rounded-lg bg-primary-50 px-3 py-3 text-sm font-semibold text-primary-600">Productos</router-link>
-          <router-link v-if="isDemo" to="/admin/orders" class="rounded-lg px-2 py-3 text-sm font-semibold text-primary-700">Pedidos</router-link>
+          <router-link v-if="savesOrders" to="/admin/orders" class="rounded-lg px-2 py-3 text-sm font-semibold text-primary-700">Pedidos</router-link>
           <details ref="mobileMenu" class="relative">
             <summary class="grid h-11 w-11 cursor-pointer list-none place-items-center rounded-lg border border-gray-300 [&::-webkit-details-marker]:hidden">
               <Bars3Icon class="h-5 w-5" aria-hidden="true" />
@@ -34,6 +34,7 @@
         </div>
       </header>
       <main class="flex-1 p-3 sm:p-6 md:overflow-y-auto">
+        <p v-if="logoutError" role="alert" class="mb-3 text-sm text-red-700">{{ logoutError }}</p>
         <p v-if="isDemo" class="mb-3 text-xs font-semibold text-primary-700">Demo · datos de prueba</p>
         <router-view />
       </main>
@@ -47,25 +48,32 @@ import { useRouter } from 'vue-router';
 import { Bars3Icon } from '@heroicons/vue/24/outline';
 import { useAuthStore } from '../stores/auth';
 import { isDemo } from '../services/demoMode';
+import { savesOrders } from '../services/amplifyMode';
 
 const router = useRouter();
 const authStore = useAuthStore();
 const mobileMenu = ref(null);
+const logoutError = ref('');
 
 const navigation = computed(() => [
   { to: '/admin', label: 'Inicio' },
   { to: '/admin/products', label: 'Productos' },
-  ...(isDemo ? [{ to: '/admin/orders', label: 'Pedidos' }] : [
+  ...(savesOrders ? [{ to: '/admin/orders', label: 'Pedidos' }] : []),
+  ...(!isDemo ? [
   { to: '/admin/categories', label: 'Categorías' },
   { to: '/admin/brands', label: 'Marcas' },
   { to: '/admin/suppliers', label: 'Proveedores' },
   ...(authStore.user?.role === 'admin' ? [{ to: '/admin/users', label: 'Usuarios' }] : []),
   { to: '/admin/settings', label: 'Configuración' }
-  ])
+  ] : [])
 ]);
 
-function logout() {
-  authStore.logout();
-  router.push('/login');
+async function logout() {
+  try {
+    await authStore.logout();
+    router.push('/login');
+  } catch {
+    logoutError.value = 'No se pudo cerrar la sesión. Probá de nuevo.';
+  }
 }
 </script>

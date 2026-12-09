@@ -1,6 +1,6 @@
 <template>
   <section class="mx-auto max-w-3xl">
-    <h1 class="mb-4 text-2xl font-bold tracking-tight">Pedidos de prueba</h1>
+    <h1 class="mb-4 text-2xl font-bold tracking-tight">{{ isDemo ? 'Pedidos de prueba' : 'Pedidos' }}</h1>
     <p v-if="error" role="alert" class="mb-3 rounded-xl bg-red-50 p-3 text-sm text-red-800">{{ error }}</p>
     <p v-if="isLoading" role="status" class="py-4 text-sm text-gray-600">Cargando pedidos…</p>
     <div v-else-if="!orders.length" class="rounded-2xl border border-gray-200 bg-white p-5">
@@ -40,6 +40,7 @@
 <script setup>
 import { onMounted, ref } from 'vue';
 import api from '../../services/api';
+import { isDemo } from '../../services/demoMode';
 
 const orders = ref([]);
 const isLoading = ref(true);

@@ -1,45 +1,94 @@
 import { defineStore } from 'pinia';
 import api from '../services/api';
 import { storageKey } from '../services/demoMode';
+import { amplifyClient, usesAmplify } from '../services/amplifyMode';
 
 const userKey = storageKey('kiosco_user');
 const tokenKey = storageKey('kiosco_token');
 
+function readSavedUser() {
+  try {
+    return JSON.parse(localStorage.getItem(userKey));
+  } catch {
+    return null;
+  }
+}
+
+async function shopUser(backend, user) {
+  if (!user) return null;
+  const { data: role, error } = await backend.rpc('mont_staff_role');
+  if (error) throw error;
+  return role ? { ...user, role } : null;
+}
+
 export const useAuthStore = defineStore('auth', {
   state: () => ({
-    user: JSON.parse(localStorage.getItem(userKey)) || null,
-    token: localStorage.getItem(tokenKey) || null,
+    user: usesAmplify ? null : readSavedUser(),
+    token: usesAmplify ? null : localStorage.getItem(tokenKey),
+    sessionRestored: false
   }),
-  
+
   getters: {
-    isAuthenticated: (state) => !!state.token,
+    isAuthenticated: state => usesAmplify ? Boolean(state.user) : Boolean(state.token)
   },
-  
+
   actions: {
-    async login(email, password) {
+    async restoreSession() {
+      if (!usesAmplify || this.sessionRestored) return;
+
       try {
-        const response = await api.post('/auth/login', { email, password });
-        const { token, user } = response.data.data;
-        
-        this.token = token;
-        this.user = user;
-        
-        localStorage.setItem(tokenKey, token);
-        localStorage.setItem(userKey, JSON.stringify(user));
-        
-        return { success: true };
-      } catch (error) {
-        // Obtenemos el mensaje limpio que devuelve backend, o usamos uno por omisión
-        const msg = error.response?.data?.error || 'Error al iniciar sesión';
-        return { success: false, error: msg };
+        const backend = await amplifyClient();
+        const { data, error } = await backend.auth.getSession();
+        if (error) throw error;
+        this.user = await shopUser(backend, data?.session?.user ?? data?.user);
+        this.sessionRestored = true;
+      } catch {
+        this.user = null;
       }
     },
-    
-    logout() {
-      this.token = null;
+
+    async login(email, password) {
+      try {
+        if (usesAmplify) {
+          const backend = await amplifyClient();
+          const { data, error } = await backend.auth.signIn.email({ email, password });
+          if (error) return { success: false, error: 'Revisá el correo y la contraseña.' };
+
+          const user = await shopUser(backend, data?.user ?? data?.session?.user);
+          if (!user) {
+            await backend.auth.signOut();
+            return { success: false, error: 'Esta cuenta no tiene acceso al panel.' };
+          }
+          this.user = user;
+          this.sessionRestored = true;
+          return { success: true };
+        }
+
+        const response = await api.post('/auth/login', { email, password });
+        const { token, user } = response.data.data;
+        this.token = token;
+        this.user = user;
+        localStorage.setItem(tokenKey, token);
+        localStorage.setItem(userKey, JSON.stringify(user));
+        return { success: true };
+      } catch (error) {
+        return { success: false, error: error.response?.data?.error || 'Error al iniciar sesión.' };
+      }
+    },
+
+    async logout() {
+      if (usesAmplify) {
+        const backend = await amplifyClient();
+        const { error } = await backend.auth.signOut();
+        if (error) throw error;
+        this.sessionRestored = true;
+      }
       this.user = null;
-      localStorage.removeItem(tokenKey);
-      localStorage.removeItem(userKey);
+      this.token = null;
+      if (!usesAmplify) {
+        localStorage.removeItem(tokenKey);
+        localStorage.removeItem(userKey);
+      }
     }
   }
 });

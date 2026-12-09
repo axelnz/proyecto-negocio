@@ -8,6 +8,7 @@
     "serve": "vite preview"
   },
   "dependencies": {
+    "@aws-amplifygen3/backend-client-js": "^1.0.0",
     "@heroicons/vue": "^2.0.18",
     "axios": "^1.14.0",
     "pinia": "^2.1.6",

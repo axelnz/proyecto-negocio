@@ -1,0 +1,129 @@
+import { AxiosError } from 'axios';
+import { amplifyClient } from './amplifyMode';
+
+const catalogFunctions = {
+  '/public/products': 'mont_catalog',
+  '/public/categories': 'mont_catalog_categories',
+  '/public/settings': 'mont_catalog_settings',
+  '/dashboard/stats': 'mont_stats'
+};
+
+const resources = {
+  categories: ['name', 'description', 'active'],
+  brands: ['name', 'active'],
+  suppliers: ['name', 'contact_name', 'phone', 'email', 'active'],
+  products: [
+    'name', 'category_id', 'brand_id', 'supplier_id', 'short_description', 'full_description',
+    'price', 'stock_actual', 'stock_minimo', 'visible_en_web', 'destacado', 'en_promocion',
+    'custom_label', 'activo', 'photo'
+  ]
+};
+
+function fields(body, names) {
+  return Object.fromEntries(names.filter(name => name in body).map(name => [name, body[name]]));
+}
+
+function requestError(message, status) {
+  const error = new Error(message);
+  error.status = status;
+  return error;
+}
+
+async function dataFrom(request) {
+  const { data, error, status } = await request;
+  if (error) throw requestError(error.message || 'No se pudo completar la operación.', status || 500);
+  return data;
+}
+
+function mapProduct(product) {
+  return {
+    ...product,
+    category_name: product.mont_categories?.name,
+    brand_name: product.mont_brands?.name,
+    supplier_name: product.mont_suppliers?.name,
+    supplier_phone: product.mont_suppliers?.phone,
+    images: product.photo ? [{ url: product.photo }] : []
+  };
+}
+
+async function requestResource(backend, method, resource, id, toggle, body) {
+  const table = () => backend.from(`mont_${resource}`);
+  const products = resource === 'products';
+  if (method === 'get') {
+    const columns = products ? '*,mont_categories(name),mont_brands(name),mont_suppliers(name,phone)' : '*';
+    const query = table().select(columns);
+    if (id) {
+      const result = await dataFrom(query.eq('id', id).single());
+      return products ? mapProduct(result) : result;
+    }
+    const result = await dataFrom(query.order('name'));
+    return products ? result.map(mapProduct) : result;
+  }
+
+  const values = fields(body, resources[resource]);
+  if (values.photo === '') values.photo = null;
+  if (method === 'post' && !id) return dataFrom(table().insert(values).select().single());
+  if (method === 'put' && id) return dataFrom(table().update(values).eq('id', id).select().single());
+  if (method === 'patch' && id && toggle && !products) {
+    const row = await dataFrom(table().select('active').eq('id', id).single());
+    return dataFrom(table().update({ active: !row.active }).eq('id', id).eq('active', row.active).select().single());
+  }
+  throw requestError('Operación no disponible.', 404);
+}
+
+async function request(backend, method, path, body) {
+  if (method === 'get' && Object.hasOwn(catalogFunctions, path)) {
+    return dataFrom(backend.rpc(catalogFunctions[path]));
+  }
+
+  const publicProduct = path.match(/^\/public\/products\/(\d+)$/)?.[1];
+  if (method === 'get' && publicProduct) {
+    const data = await dataFrom(backend.rpc('mont_catalog_item', { p_id: Number(publicProduct) }));
+    if (!data) throw requestError('Producto no disponible.', 404);
+    return data;
+  }
+
+  if (method === 'post' && path === '/public/orders') {
+    return dataFrom(backend.rpc('mont_create_order', {
+      p_request: body.request_id, p_items: body.items, p_payment: body.payment,
+      p_customer: body.customer, p_notes: body.notes
+    }));
+  }
+  if (method === 'get' && path === '/orders') {
+    return dataFrom(backend.from('mont_orders').select('id,date,customer,notes,payment,paid,status,items,total').order('id', { ascending: false }));
+  }
+  const orderId = path.match(/^\/orders\/(\d+)$/)?.[1];
+  if (method === 'patch' && orderId) {
+    return dataFrom(backend.rpc('mont_order_action', { p_id: Number(orderId), p_action: body.action }));
+  }
+  if (method === 'get' && path === '/staff') return dataFrom(backend.rpc('mont_staff_members'));
+  if (method === 'put' && path === '/staff') {
+    return dataFrom(backend.rpc('mont_set_staff_role', { p_user_id: body.id, p_role: body.role }));
+  }
+  if (path === '/settings') {
+    const table = backend.from('mont_settings');
+    if (method === 'get') return dataFrom(table.select('*').eq('id', 1).single());
+    if (method === 'put') {
+      const values = fields(body, ['business_name', 'whatsapp_number', 'payment_methods', 'show_exact_stock', 'show_out_of_stock']);
+      return dataFrom(table.update(values).eq('id', 1).select().single());
+    }
+  }
+
+  const [, resource, id, toggle] = path.match(/^\/(categories|brands|suppliers|products)(?:\/(\d+)(\/toggle)?)?$/) ?? [];
+  if (resource) return requestResource(backend, method, resource, id, toggle, body);
+  throw requestError('Operación no disponible.', 404);
+}
+
+export async function amplifyApi(config) {
+  try {
+    const backend = await amplifyClient();
+    const body = typeof config.data === 'string' ? JSON.parse(config.data) : config.data ?? {};
+    const data = await request(backend, config.method, config.url, body);
+    return { data: { success: true, data }, status: 200, headers: {}, config };
+  } catch (error) {
+    const message = error.status ? error.message : 'No se pudo conectar con la tienda.';
+    throw new AxiosError(message, undefined, config, undefined, {
+      status: error.status ?? 500, data: { error: message }, headers: {}, config
+    });
+  }
+}

@@ -38,9 +38,9 @@
         <textarea v-model="form.short_description" rows="2" class="product-field"></textarea>
       </label>
 
-      <div v-if="isDemo">
+      <div v-if="savesOrders">
         <label class="block">
-          <span class="field-label">Foto de prueba</span>
+          <span class="field-label">{{ isDemo ? 'Foto de prueba' : 'Foto del producto' }}</span>
           <input type="file" accept="image/jpeg,image/png,image/webp" class="product-field text-sm" @change="loadPhoto" />
         </label>
         <div v-if="photo" class="mt-2 flex items-center gap-2">
@@ -107,6 +107,7 @@ import { ref, reactive, onMounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import api from '../../services/api';
 import { isDemo } from '../../services/demoMode';
+import { savesOrders } from '../../services/amplifyMode';
 import QuickCreateModal from '../../components/admin/QuickCreateModal.vue';
 
 const route = useRoute();
@@ -222,7 +223,7 @@ const loadProductData = async (targetId) => {
       form.custom_label = p.custom_label || '';
       form.short_description = p.short_description || '';
       form.activo = !!p.activo;
-      if (isDemo) photo.value = p.photo || '';
+      if (savesOrders) photo.value = p.photo || '';
    } catch (error) {
       showFeedback('error', 'No se pudo consultar el producto.');
    }
@@ -252,9 +253,13 @@ async function loadPhoto(event) {
     context.fillStyle = '#fff';
     context.fillRect(0, 0, canvas.width, canvas.height);
     context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    photo.value = canvas.toDataURL('image/jpeg', 0.8);
-  } catch {
-    showFeedback('error', 'Elegí una foto válida en JPG, PNG o WebP.');
+    const image = canvas.toDataURL('image/jpeg', 0.72);
+    const compressed = image.length <= 245760 ? image : canvas.toDataURL('image/jpeg', 0.45);
+    if (compressed.length > 245760) throw new Error('La foto es demasiado grande.');
+    photo.value = compressed;
+  } catch (error) {
+    const message = error.message === 'La foto es demasiado grande.' ? error.message : 'Elegí una foto válida en JPG, PNG o WebP.';
+    showFeedback('error', message);
   } finally {
     bitmap?.close();
     input.value = '';
@@ -269,7 +274,7 @@ const saveProduct = async () => {
 
    try {
       const payload = { ...form };
-      if (isDemo) payload.photo = photo.value;
+      if (savesOrders) payload.photo = photo.value;
       if (!payload.category_id) payload.category_id = null;
       if (!payload.brand_id) payload.brand_id = null;
       if (!payload.supplier_id) payload.supplier_id = null;

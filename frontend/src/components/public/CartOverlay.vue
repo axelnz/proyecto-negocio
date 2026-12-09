@@ -17,16 +17,17 @@
         </button>
       </header>
 
-      <div v-if="demoOrder" class="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-5 sm:px-6">
+      <div v-if="savedOrder" class="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-5 sm:px-6">
         <div role="status">
-          <h3 class="text-lg font-bold">Pedido de prueba #{{ demoOrder.id }}</h3>
+          <h3 class="text-lg font-bold">{{ isDemo ? 'Pedido de prueba' : 'Pedido' }} #{{ savedOrder.id }}</h3>
           <p class="text-sm text-gray-700">Pendiente de confirmación · Retiro</p>
         </div>
-        <details class="rounded-xl border border-gray-200 p-3">
+        <details v-if="isDemo" class="rounded-xl border border-gray-200 p-3">
           <summary class="flex min-h-8 cursor-pointer items-center text-sm font-semibold text-primary-700">Ver mensaje de WhatsApp simulado</summary>
-          <p class="mt-2 whitespace-pre-line break-words text-sm text-gray-700">{{ demoMessage }}</p>
+          <p class="mt-2 whitespace-pre-line break-words text-sm text-gray-700">{{ savedOrderMessage }}</p>
         </details>
-        <router-link :to="{ name: 'demo-orders' }" class="flex min-h-11 items-center justify-center rounded-xl bg-primary-600 px-3 text-sm font-semibold text-white hover:bg-primary-700">Ver en el panel</router-link>
+        <a v-else-if="settings.whatsapp_number" :href="savedOrderWhatsApp" target="_blank" rel="noopener noreferrer" class="flex min-h-11 items-center justify-center rounded-xl bg-primary-600 px-3 text-sm font-semibold text-white hover:bg-primary-700">Continuar a WhatsApp</a>
+        <router-link v-if="isDemo || authStore.isAuthenticated" :to="{ name: 'shop-orders' }" class="flex min-h-11 items-center justify-center rounded-xl bg-primary-600 px-3 text-sm font-semibold text-white hover:bg-primary-700">Ver en el panel</router-link>
         <button type="button" class="min-h-11 px-2 text-sm font-semibold text-primary-700 underline" @click="cartDialog.close()">Seguir comprando</button>
       </div>
 
@@ -56,19 +57,19 @@
           </li>
         </ul>
 
-        <label v-if="isDemo" class="mt-2 block border-t border-gray-200 py-3 text-sm font-semibold">
-          Nombre de prueba <span class="font-normal text-gray-600">(opcional)</span>
-          <input v-model="customer" type="text" maxlength="60" placeholder="Cliente de prueba" class="mt-1 min-h-11 w-full rounded-lg border border-gray-300 px-3 text-base font-normal" />
+        <label v-if="savesOrders" class="mt-2 block border-t border-gray-200 py-3 text-sm font-semibold">
+          {{ isDemo ? 'Nombre de prueba' : 'Nombre para el retiro' }} <span class="font-normal text-gray-600">(opcional)</span>
+          <input v-model="customer" type="text" maxlength="60" :placeholder="isDemo ? 'Cliente de prueba' : ''" class="mt-1 min-h-11 w-full rounded-lg border border-gray-300 px-3 text-base font-normal" />
         </label>
 
         <fieldset class="border-t border-gray-200 pb-4 pt-3">
           <legend class="float-left mb-2 w-full text-sm font-semibold">Forma de pago</legend>
           <div class="clear-both grid gap-2">
-            <label class="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border border-gray-300 px-3 text-sm has-[:checked]:border-primary-600 has-[:checked]:bg-primary-50">
+            <label v-if="acceptedPayments.includes('transferencia')" class="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border border-gray-300 px-3 text-sm has-[:checked]:border-primary-600 has-[:checked]:bg-primary-50">
               <input v-model="paymentMethod" name="payment" type="radio" value="Transferencia" class="h-4 w-4 accent-primary-600" />
               Transferencia
             </label>
-            <label class="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border border-gray-300 px-3 text-sm has-[:checked]:border-primary-600 has-[:checked]:bg-primary-50">
+            <label v-if="acceptedPayments.includes('efectivo')" class="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border border-gray-300 px-3 text-sm has-[:checked]:border-primary-600 has-[:checked]:bg-primary-50">
               <input v-model="paymentMethod" name="payment" type="radio" value="Efectivo" class="h-4 w-4 accent-primary-600" />
               Efectivo al retirar
             </label>
@@ -89,17 +90,17 @@
         </div>
       </div>
 
-      <div v-if="!demoOrder && cartStore.items.length" class="shrink-0 space-y-2 border-t border-gray-200 bg-white px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6">
+      <div v-if="!savedOrder && cartStore.items.length" class="shrink-0 space-y-2 border-t border-gray-200 bg-white px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6">
         <div class="flex flex-wrap items-baseline justify-between gap-x-2">
           <span class="text-sm font-medium">Total</span>
           <span class="text-2xl font-black tracking-tighter tabular-nums">${{ cartStore.totalAmount.toLocaleString('es-AR') }}</span>
         </div>
         <p v-if="blockingMessage" role="status" class="text-sm text-gray-700">{{ blockingMessage }}</p>
-        <p v-if="demoError" role="alert" class="text-sm text-red-700">{{ demoError }}</p>
-        <button v-if="isDemo" type="button" :disabled="!paymentMethod || !!blockingMessage || isSubmitting"
+        <p v-if="orderError" role="alert" class="text-sm text-red-700">{{ orderError }}</p>
+        <button v-if="savesOrders" type="button" :disabled="!paymentMethod || !!blockingMessage || isSubmitting"
           class="min-h-12 w-full rounded-2xl bg-primary-600 px-3 text-sm font-semibold text-white hover:bg-primary-700 disabled:bg-gray-100 disabled:text-gray-600"
-          @click="checkoutDemo">
-          {{ isSubmitting ? 'Guardando…' : paymentMethod ? 'Hacer pedido de prueba' : 'Elegí cómo pagar' }}
+          @click="checkout">
+          {{ isSubmitting ? 'Guardando…' : paymentMethod ? (isDemo ? 'Hacer pedido de prueba' : 'Hacer pedido') : 'Elegí cómo pagar' }}
         </button>
         <a v-else-if="paymentMethod && !blockingMessage" :href="whatsappLink" target="_blank" rel="noopener noreferrer"
           class="flex min-h-12 items-center justify-center rounded-2xl bg-primary-600 px-3 text-center text-sm font-semibold text-white hover:bg-primary-700">
@@ -117,24 +118,30 @@
 import { computed, inject, ref, watch } from 'vue';
 import { MinusIcon, PlusIcon, XMarkIcon } from '@heroicons/vue/24/outline';
 import { useCartStore } from '../../stores/cart';
+import { useAuthStore } from '../../stores/auth';
 import api from '../../services/api';
 import { isDemo } from '../../services/demoMode';
+import { savesOrders } from '../../services/amplifyMode';
 
 const props = defineProps({ isOpen: Boolean });
 const emit = defineEmits(['close']);
 const cartStore = useCartStore();
+const authStore = useAuthStore();
 const settings = inject('storeSettings');
 const cartDialog = ref(null);
 const paymentMethod = ref('');
 const customer = ref('');
-const demoOrder = ref(null);
-const demoError = ref('');
+const savedOrder = ref(null);
+const orderError = ref('');
 const isSubmitting = ref(false);
+let lastRequest;
 
+const acceptedPayments = computed(() => (settings.payment_methods ?? 'transferencia,efectivo').split(',').filter(Boolean));
 const blockingMessage = computed(() => {
+  if (!acceptedPayments.value.length) return 'La tienda todavía no habilitó formas de pago.';
   if (cartStore.items.some(item => item.availableStock == null)) return 'Volvé al catálogo para actualizar el stock.';
   if (cartStore.items.some(item => item.quantity > item.availableStock)) return 'Revisá las cantidades disponibles.';
-  if (!isDemo && !settings.whatsapp_number) return 'WhatsApp de la tienda no disponible.';
+  if (!savesOrders && !settings.whatsapp_number) return 'WhatsApp de la tienda no disponible.';
   return '';
 });
 
@@ -152,11 +159,11 @@ const whatsappLink = computed(() => {
   return `https://wa.me/${settings.whatsapp_number}?text=${encodeURIComponent(message.join('\n'))}`;
 });
 
-const demoMessage = computed(() => {
-  const order = demoOrder.value;
+const savedOrderMessage = computed(() => {
+  const order = savedOrder.value;
   if (!order) return '';
   return [
-    `Pedido de prueba #${order.id} · ${order.customer}`,
+    `${isDemo ? 'Pedido de prueba' : 'Pedido'} #${order.id} · ${order.customer}`,
     ...order.items.map(item => `${item.quantity} × ${item.name}`),
     `Total: $${order.total.toLocaleString('es-AR')}`,
     `Retiro · ${order.payment}`,
@@ -164,34 +171,44 @@ const demoMessage = computed(() => {
   ].filter(Boolean).join('\n');
 });
 
-async function checkoutDemo() {
+const savedOrderWhatsApp = computed(() => `https://wa.me/${settings.whatsapp_number}?text=${encodeURIComponent(savedOrderMessage.value)}`);
+
+async function checkout() {
   if (isSubmitting.value || !paymentMethod.value || blockingMessage.value) return;
   isSubmitting.value = true;
-  demoError.value = '';
+  orderError.value = '';
   try {
-    const { data } = await api.post('/public/orders', {
+    const payload = {
       items: cartStore.items.map(({ id, quantity }) => ({ id, quantity })),
       customer: customer.value,
       payment: paymentMethod.value,
       notes: cartStore.observations
-    });
-    demoOrder.value = data.data;
+    };
+    const fingerprint = JSON.stringify(payload);
+    if (lastRequest?.fingerprint !== fingerprint) lastRequest = { fingerprint, id: crypto.randomUUID() };
+    const { data } = await api.post('/public/orders', { ...payload, request_id: lastRequest.id });
+    savedOrder.value = data.data;
+    lastRequest = undefined;
     cartStore.clearCart();
     customer.value = '';
     paymentMethod.value = '';
   } catch (error) {
-    demoError.value = error.response?.data?.error || 'No se pudo guardar el pedido de prueba.';
+    orderError.value = error.response?.data?.error || 'No se pudo guardar el pedido.';
   } finally {
     isSubmitting.value = false;
   }
 }
 
+watch(acceptedPayments, methods => {
+  if (!methods.includes(paymentMethod.value.toLowerCase())) paymentMethod.value = '';
+});
+
 watch(() => props.isOpen, isOpen => {
   if (isOpen && !cartDialog.value.open) cartDialog.value.showModal();
   if (!isOpen && cartDialog.value.open) cartDialog.value.close();
   if (!isOpen) {
-    demoOrder.value = null;
-    demoError.value = '';
+    savedOrder.value = null;
+    orderError.value = '';
   }
 }, { flush: 'post' });
 </script>
