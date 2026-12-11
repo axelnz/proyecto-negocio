@@ -1,9 +1,9 @@
 {
   "name": "almacen-mont-pruebas",
   "deploy": {
-    "install": "npm ci",
-    "build": "npm run build",
-    "output_directory": "dist"
+    "install": "npm --prefix frontend ci",
+    "build": "npm --prefix frontend run build",
+    "output_directory": "frontend/dist"
   },
   "spa_fallback": "/index.html",
   "backend": {
