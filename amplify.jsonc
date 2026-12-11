@@ -1,5 +1,5 @@
 {
-  "name": "almacen-mont-pruebas",
+  "name": "almacen-mont",
   "deploy": {
     "install": "npm --prefix frontend ci",
     "build": "npm --prefix frontend run build",
