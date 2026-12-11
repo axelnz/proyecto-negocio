@@ -1,2 +1,2 @@
-# Match the line endings of the migrations already applied by Amplify.
-migrations/*.sql text eol=crlf
+# Amplify validates the bytes of applied SQL files; Git deployment reads the blobs.
+migrations/*.sql -text whitespace=cr-at-eol
