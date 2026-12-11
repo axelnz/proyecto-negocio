@@ -5,10 +5,10 @@
     <p v-if="isLoading" role="status" class="py-4 text-sm text-gray-600">Cargando pedidos…</p>
     <div v-else-if="!orders.length" class="rounded-2xl border border-gray-200 bg-white p-5">
       <p class="text-sm text-gray-600">Todavía no hay pedidos.</p>
-      <router-link to="/" class="mt-2 inline-flex min-h-11 items-center font-semibold text-primary-700 underline">Simular una compra</router-link>
+      <router-link to="/" class="mt-2 inline-flex min-h-11 items-center font-semibold text-primary-700 underline">{{ isDemo ? 'Simular una compra' : 'Ver tienda' }}</router-link>
     </div>
     <ul v-else class="space-y-3">
-      <li v-for="order in orders" :key="order.id" class="rounded-2xl border border-gray-200 bg-white p-4 sm:p-5">
+      <li v-for="order in sortedOrders" :key="order.id" class="rounded-2xl border border-gray-200 bg-white p-4 sm:p-5">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h2 class="text-lg font-bold">Pedido #{{ order.id }}</h2>
           <span class="rounded-full px-2.5 py-1 text-xs font-semibold" :class="statuses[order.status].color">{{ statuses[order.status].label }}</span>
@@ -27,18 +27,26 @@
         <p v-if="order.notes" class="mt-2 break-words text-sm text-gray-700">{{ order.notes }}</p>
         <div v-if="actionsFor(order).length" class="mt-3 flex flex-wrap gap-2">
           <button v-for="action in actionsFor(order)" :key="action.id" type="button" :disabled="busy !== null"
-            :class="action.id === 'confirm' || action.id === 'deliver' ? 'bg-primary-600 text-white hover:bg-primary-700' : 'border border-gray-300 text-gray-800 hover:bg-gray-50'"
+            :class="action.primary ? 'bg-primary-600 text-white hover:bg-primary-700' : 'border border-gray-300 text-gray-800 hover:bg-gray-50'"
             class="min-h-11 rounded-xl px-3 text-sm font-semibold disabled:opacity-50" @click="changeOrder(order, action.id)">
             {{ action.label }}
           </button>
         </div>
+        <template v-if="order.status === 'ready' && order.customer_whatsapp">
+          <details v-if="isDemo" class="mt-2 text-sm text-gray-700">
+            <summary class="min-h-11 cursor-pointer py-3 font-semibold text-primary-700">Ver aviso de prueba</summary>
+            <p>{{ pickupNotice(order) }}</p>
+          </details>
+          <a v-else :href="`https://wa.me/${order.customer_whatsapp}?text=${encodeURIComponent(pickupNotice(order))}`" target="_blank" rel="noopener noreferrer"
+            class="mt-2 inline-flex min-h-11 items-center font-semibold text-primary-700 underline">Avisar por WhatsApp</a>
+        </template>
       </li>
     </ul>
   </section>
 </template>
 
 <script setup>
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import api from '../../services/api';
 import { isDemo } from '../../services/demoMode';
 
@@ -47,20 +55,33 @@ const isLoading = ref(true);
 const busy = ref(null);
 const error = ref('');
 const statuses = {
-  pending: { label: 'Pendiente', color: 'bg-amber-100 text-amber-900' },
-  confirmed: { label: 'Confirmado', color: 'bg-primary-100 text-primary-800' },
-  delivered: { label: 'Entregado', color: 'bg-green-100 text-green-900' },
-  cancelled: { label: 'Cancelado', color: 'bg-gray-100 text-gray-700' }
+  pending: { label: 'Pendiente', color: 'bg-amber-100 text-amber-900', priority: 0 },
+  confirmed: { label: 'Confirmado', color: 'bg-primary-100 text-primary-800', priority: 1 },
+  ready: { label: 'Listo para retirar', color: 'bg-green-100 text-green-900', priority: 2 },
+  delivered: { label: 'Entregado', color: 'bg-gray-100 text-gray-700', priority: 3 },
+  cancelled: { label: 'Cancelado', color: 'bg-gray-100 text-gray-700', priority: 4 }
+};
+const sortedOrders = computed(() => [...orders.value].sort((left, right) =>
+  statuses[left.status].priority - statuses[right.status].priority || right.id - left.id
+));
+const nextActions = {
+  pending: { id: 'confirm', label: 'Confirmar', primary: true },
+  confirmed: { id: 'ready', label: 'Marcar listo', primary: true },
+  ready: { id: 'deliver', label: 'Marcar entregado', primary: true }
 };
 
 function actionsFor(order) {
-  if (order.status === 'pending') return [{ id: 'confirm', label: 'Confirmar' }, { id: 'cancel', label: 'Cancelar' }];
   if (order.status === 'cancelled') return [];
 
   const actions = [];
-  if (!order.paid) actions.push({ id: 'pay', label: 'Marcar pagado' });
-  if (order.status === 'confirmed') actions.push({ id: 'deliver', label: 'Marcar entregado' }, { id: 'cancel', label: 'Cancelar' });
+  if (nextActions[order.status]) actions.push(nextActions[order.status]);
+  if (order.status !== 'pending' && !order.paid) actions.push({ id: 'pay', label: 'Marcar pagado' });
+  if (order.status !== 'delivered') actions.push({ id: 'cancel', label: 'Cancelar' });
   return actions;
+}
+
+function pickupNotice(order) {
+  return `¡Hola! Tu pedido #${order.id} ya está listo para retirar.`;
 }
 
 async function changeOrder(order, action) {

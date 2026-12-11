@@ -41,6 +41,14 @@
                 </div>
              </div>
 
+             <div class="space-y-2" v-if="savesOrders">
+                <label for="pickup-details" class="text-sm font-semibold text-gray-700">Lugar y horario de retiro</label>
+                <textarea id="pickup-details" v-model.trim="form.pickup_details" rows="2" maxlength="180"
+                  class="block w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-base"
+                  placeholder="Dirección, días y horario"></textarea>
+                <p class="text-sm text-gray-600">Se muestra al cliente antes de confirmar el pedido.</p>
+             </div>
+
              <div class="pt-8 border-t border-gray-50">
                 <button 
                   type="submit" 
@@ -111,12 +119,14 @@
 <script setup>
 import { ref, onMounted } from 'vue';
 import api from '../../services/api';
+import { savesOrders } from '../../services/amplifyMode';
 
 const isSaving = ref(false);
 const feedback = ref(null);
 const form = ref({
    business_name: '',
    whatsapp_number: '',
+   pickup_details: '',
    payment_methods: 'transferencia,efectivo'
 });
 

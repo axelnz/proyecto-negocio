@@ -20,13 +20,16 @@
       <div v-if="savedOrder" class="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-5 sm:px-6">
         <div role="status">
           <h3 class="text-lg font-bold">{{ isDemo ? 'Pedido de prueba' : 'Pedido' }} #{{ savedOrder.id }}</h3>
-          <p class="text-sm text-gray-700">Pendiente de confirmación · Retiro</p>
+          <p class="text-sm text-gray-700">Pendiente de confirmación</p>
         </div>
+        <p class="whitespace-pre-line break-words text-sm text-gray-700">{{ pickupDetails }}</p>
+        <p v-if="savedOrder.notify" class="text-sm text-gray-700">{{ isDemo ? 'El aviso por WhatsApp se simula desde el panel.' : 'Te avisamos por WhatsApp cuando esté listo.' }}</p>
+        <p v-else-if="!isDemo && !settings.whatsapp_number" class="text-sm text-gray-700">Guardá el número de pedido para consultar con la tienda.</p>
         <details v-if="isDemo" class="rounded-xl border border-gray-200 p-3">
           <summary class="flex min-h-8 cursor-pointer items-center text-sm font-semibold text-primary-700">Ver mensaje de WhatsApp simulado</summary>
           <p class="mt-2 whitespace-pre-line break-words text-sm text-gray-700">{{ savedOrderMessage }}</p>
         </details>
-        <a v-else-if="settings.whatsapp_number" :href="savedOrderWhatsApp" target="_blank" rel="noopener noreferrer" class="flex min-h-11 items-center justify-center rounded-xl bg-primary-600 px-3 text-sm font-semibold text-white hover:bg-primary-700">Continuar a WhatsApp</a>
+        <a v-else-if="settings.whatsapp_number" :href="savedOrderWhatsApp" target="_blank" rel="noopener noreferrer" class="flex min-h-11 items-center justify-center rounded-xl bg-primary-600 px-3 text-sm font-semibold text-white hover:bg-primary-700">Coordinar el retiro por WhatsApp</a>
         <router-link v-if="isDemo || authStore.isAuthenticated" :to="{ name: 'shop-orders' }" class="flex min-h-11 items-center justify-center rounded-xl bg-primary-600 px-3 text-sm font-semibold text-white hover:bg-primary-700">Ver en el panel</router-link>
         <button type="button" class="min-h-11 px-2 text-sm font-semibold text-primary-700 underline" @click="cartDialog.close()">Seguir comprando</button>
       </div>
@@ -57,10 +60,16 @@
           </li>
         </ul>
 
-        <label v-if="savesOrders" class="mt-2 block border-t border-gray-200 py-3 text-sm font-semibold">
-          {{ isDemo ? 'Nombre de prueba' : 'Nombre para el retiro' }} <span class="font-normal text-gray-600">(opcional)</span>
-          <input v-model="customer" type="text" maxlength="60" :placeholder="isDemo ? 'Cliente de prueba' : ''" class="mt-1 min-h-11 w-full rounded-lg border border-gray-300 px-3 text-base font-normal" />
-        </label>
+        <div v-if="savesOrders" class="mt-2 grid gap-3 border-t border-gray-200 py-3 text-sm font-semibold">
+          <label>
+            {{ isDemo ? 'Nombre de prueba' : 'Nombre para el retiro' }} <span class="font-normal text-gray-600">(opcional)</span>
+            <input v-model="customer" type="text" maxlength="60" :placeholder="isDemo ? 'Cliente de prueba' : ''" class="mt-1 min-h-11 w-full rounded-lg border border-gray-300 px-3 text-base font-normal" />
+          </label>
+          <label>
+            WhatsApp para avisarte <span class="font-normal text-gray-600">(opcional)</span>
+            <input v-model="customerWhatsapp" type="tel" :autocomplete="isDemo ? 'off' : 'tel'" maxlength="30" placeholder="+54 9 11 …" class="mt-1 min-h-11 w-full rounded-lg border border-gray-300 px-3 text-base font-normal" />
+          </label>
+        </div>
 
         <fieldset class="border-t border-gray-200 pb-4 pt-3">
           <legend class="float-left mb-2 w-full text-sm font-semibold">Forma de pago</legend>
@@ -95,6 +104,7 @@
           <span class="text-sm font-medium">Total</span>
           <span class="text-2xl font-black tracking-tighter tabular-nums">${{ cartStore.totalAmount.toLocaleString('es-AR') }}</span>
         </div>
+        <p v-if="savesOrders" class="whitespace-pre-line break-words text-sm text-gray-700">{{ pickupDetails }}</p>
         <p v-if="blockingMessage" role="status" class="text-sm text-gray-700">{{ blockingMessage }}</p>
         <p v-if="orderError" role="alert" class="text-sm text-red-700">{{ orderError }}</p>
         <button v-if="savesOrders" type="button" :disabled="!paymentMethod || !!blockingMessage || isSubmitting"
@@ -131,17 +141,21 @@ const settings = inject('storeSettings');
 const cartDialog = ref(null);
 const paymentMethod = ref('');
 const customer = ref('');
+const customerWhatsapp = ref('');
 const savedOrder = ref(null);
 const orderError = ref('');
 const isSubmitting = ref(false);
 let lastRequest;
 
 const acceptedPayments = computed(() => (settings.payment_methods ?? 'transferencia,efectivo').split(',').filter(Boolean));
+const pickupDetails = computed(() => settings.pickup_details ? `Retiro · ${settings.pickup_details}` : 'Retiro a coordinar con la tienda.');
+const whatsappNumber = computed(() => customerWhatsapp.value.trim().replace(/[\s()-]/g, ''));
 const blockingMessage = computed(() => {
   if (!acceptedPayments.value.length) return 'La tienda todavía no habilitó formas de pago.';
   if (cartStore.items.some(item => item.availableStock == null)) return 'Volvé al catálogo para actualizar el stock.';
   if (cartStore.items.some(item => item.quantity > item.availableStock)) return 'Revisá las cantidades disponibles.';
   if (!savesOrders && !settings.whatsapp_number) return 'WhatsApp de la tienda no disponible.';
+  if (customerWhatsapp.value.trim() && !/^\+[1-9]\d{7,14}$/.test(whatsappNumber.value)) return 'Ingresá el WhatsApp con código de país, por ejemplo +54.';
   return '';
 });
 
@@ -182,15 +196,17 @@ async function checkout() {
       items: cartStore.items.map(({ id, quantity }) => ({ id, quantity })),
       customer: customer.value,
       payment: paymentMethod.value,
-      notes: cartStore.observations
+      notes: cartStore.observations,
+      whatsapp: whatsappNumber.value.slice(1)
     };
     const fingerprint = JSON.stringify(payload);
     if (lastRequest?.fingerprint !== fingerprint) lastRequest = { fingerprint, id: crypto.randomUUID() };
     const { data } = await api.post('/public/orders', { ...payload, request_id: lastRequest.id });
-    savedOrder.value = data.data;
+    savedOrder.value = { ...data.data, notify: Boolean(payload.whatsapp) };
     lastRequest = undefined;
     cartStore.clearCart();
     customer.value = '';
+    customerWhatsapp.value = '';
     paymentMethod.value = '';
   } catch (error) {
     orderError.value = error.response?.data?.error || 'No se pudo guardar el pedido.';

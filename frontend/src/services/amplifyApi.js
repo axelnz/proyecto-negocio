@@ -86,11 +86,11 @@ async function request(backend, method, path, body) {
   if (method === 'post' && path === '/public/orders') {
     return dataFrom(backend.rpc('mont_create_order', {
       p_request: body.request_id, p_items: body.items, p_payment: body.payment,
-      p_customer: body.customer, p_notes: body.notes
+      p_customer: body.customer, p_notes: body.notes, p_whatsapp: body.whatsapp
     }));
   }
   if (method === 'get' && path === '/orders') {
-    return dataFrom(backend.from('mont_orders').select('id,date,customer,notes,payment,paid,status,items,total').order('id', { ascending: false }));
+    return dataFrom(backend.from('mont_orders').select('id,date,customer,customer_whatsapp,notes,payment,paid,status,items,total').order('id', { ascending: false }));
   }
   const orderId = path.match(/^\/orders\/(\d+)$/)?.[1];
   if (method === 'patch' && orderId) {
@@ -104,7 +104,7 @@ async function request(backend, method, path, body) {
     const table = backend.from('mont_settings');
     if (method === 'get') return dataFrom(table.select('*').eq('id', 1).single());
     if (method === 'put') {
-      const values = fields(body, ['business_name', 'whatsapp_number', 'payment_methods', 'show_exact_stock', 'show_out_of_stock']);
+      const values = fields(body, ['business_name', 'whatsapp_number', 'pickup_details', 'payment_methods', 'show_exact_stock', 'show_out_of_stock']);
       return dataFrom(table.update(values).eq('id', 1).select().single());
     }
   }

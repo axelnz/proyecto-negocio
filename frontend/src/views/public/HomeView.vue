@@ -7,14 +7,14 @@
         <input v-model="searchQuery" type="search" aria-label="Buscar productos" placeholder="Buscar productos" class="h-11 w-full rounded-2xl border border-gray-200 bg-gray-50 pl-9 pr-3 text-base font-medium placeholder:text-gray-500 focus:border-primary-500 focus:bg-white focus:outline-none focus:ring-1 focus:ring-primary-500 sm:h-10 sm:text-sm" />
       </div>
 
-      <nav v-if="categories.length" aria-label="Categorías" class="mt-2 flex gap-2 overflow-x-auto">
+      <nav v-if="categories.length" aria-label="Categorías" class="mt-2 flex gap-1.5 overflow-x-auto max-sm:[scrollbar-width:none] max-sm:[&::-webkit-scrollbar]:hidden sm:gap-2">
         <button
           v-for="category in [{ id: null, name: 'Todas' }, ...categories]"
           :key="category.id ?? 'all'"
           type="button"
           :aria-pressed="selectedCategory === category.id"
           :class="selectedCategory === category.id ? 'border-primary-600 bg-primary-600 text-white shadow-sm' : 'border-gray-100 bg-gray-50 text-gray-700 hover:bg-primary-50'"
-          class="min-h-11 shrink-0 rounded-2xl border px-4 text-xs font-bold uppercase tracking-wide"
+          class="min-h-11 min-w-[2.75rem] shrink-0 rounded-2xl border px-1.5 text-xs font-bold uppercase tracking-wide sm:px-4"
           @click="selectedCategory = category.id"
         >
           {{ category.name }}

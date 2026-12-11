@@ -4,6 +4,7 @@ const databaseKey = 'almacen-mont.demo.db.v1';
 const shopSettings = {
   business_name: 'Almacen Montt',
   whatsapp_number: '',
+  pickup_details: '',
   show_exact_stock: true,
   show_out_of_stock: true
 };
@@ -100,6 +101,9 @@ function createOrder(database, values) {
     throw new DemoError('Completá el carrito y elegí una forma de pago.');
   }
 
+  const whatsapp = String(values.whatsapp ?? '');
+  if (whatsapp && !/^[1-9]\d{7,14}$/.test(whatsapp)) throw new DemoError('Revisá el número de WhatsApp.');
+
   const quantities = new Map();
   for (const item of values.items) {
     const id = Number(item.id);
@@ -121,6 +125,7 @@ function createOrder(database, values) {
     id: database.nextOrderId++,
     date: new Date().toISOString(),
     customer: String(values.customer ?? '').trim().slice(0, 60) || 'Cliente de prueba',
+    customer_whatsapp: whatsapp,
     notes: String(values.notes ?? '').trim().slice(0, 300),
     payment: values.payment,
     paid: false,
@@ -129,7 +134,8 @@ function createOrder(database, values) {
     total: items.reduce((sum, item) => sum + Math.round(item.price * 100) * item.quantity, 0) / 100
   };
   database.orders.unshift(order);
-  return order;
+  const { customer_whatsapp, ...receipt } = order;
+  return receipt;
 }
 
 function updateOrder(database, id, action) {
@@ -145,14 +151,16 @@ function updateOrder(database, id, action) {
     });
     for (const { product, quantity } of products) product.stock_actual -= quantity;
     order.status = 'confirmed';
-  } else if (action === 'cancel' && ['pending', 'confirmed'].includes(order.status)) {
-    if (order.status === 'confirmed') {
+  } else if (action === 'ready' && order.status === 'confirmed') {
+    order.status = 'ready';
+  } else if (action === 'cancel' && ['pending', 'confirmed', 'ready'].includes(order.status)) {
+    if (order.status !== 'pending') {
       for (const item of order.items) findEntry(database.products, item.id).stock_actual += item.quantity;
     }
     order.status = 'cancelled';
-  } else if (action === 'deliver' && order.status === 'confirmed') {
+  } else if (action === 'deliver' && order.status === 'ready') {
     order.status = 'delivered';
-  } else if (action === 'pay' && ['confirmed', 'delivered'].includes(order.status) && !order.paid) {
+  } else if (action === 'pay' && ['confirmed', 'ready', 'delivered'].includes(order.status) && !order.paid) {
     order.paid = true;
   } else {
     throw new DemoError('El pedido ya cambió de estado. Actualizá la lista.', 409);
@@ -190,6 +198,11 @@ function list(database, path) {
 }
 
 function write(database, method, path, body) {
+  if (method === 'put' && path === '/settings') {
+    const { business_name, whatsapp_number, pickup_details, payment_methods } = body;
+    database.settings = { ...database.settings, business_name, whatsapp_number, pickup_details, payment_methods };
+    return database.settings;
+  }
   if (method === 'post' && path === '/public/orders') return createOrder(database, body);
   if (method === 'post' && path === '/products') return upsertProduct(database, null, body);
   const productId = path.match(/^\/products\/(\d+)$/)?.[1];

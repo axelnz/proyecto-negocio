@@ -6,7 +6,7 @@
           <span aria-hidden="true">{{ storeName[0] }}<span class="text-primary-200">{{ storeName.slice(1).join(' ') }}</span></span>
         </router-link>
         <div class="flex shrink-0 items-center gap-2.5 sm:gap-4">
-          <router-link v-if="isDemo || usesAmplify || authStore.isAuthenticated" to="/admin" class="inline-flex min-h-11 items-center rounded-lg bg-black/10 px-2.5 text-sm font-semibold text-white hover:bg-black/20">Panel</router-link>
+          <router-link v-if="isDemo || authStore.isAuthenticated" to="/admin" class="inline-flex min-h-11 items-center rounded-lg bg-black/10 px-2.5 text-sm font-semibold text-white hover:bg-black/20">Panel</router-link>
           <button
             type="button"
             :aria-label="cartStore.totalCount ? `Carrito, ${cartStore.totalCount} unidades` : 'Carrito'"
@@ -36,14 +36,13 @@ import { ShoppingBagIcon } from '@heroicons/vue/24/outline';
 import CartOverlay from '../components/public/CartOverlay.vue';
 import api from '../services/api';
 import { isDemo } from '../services/demoMode';
-import { usesAmplify } from '../services/amplifyMode';
 import { useAuthStore } from '../stores/auth';
 import { useCartStore } from '../stores/cart';
 
 const authStore = useAuthStore();
 const cartStore = useCartStore();
 const isCartOpen = ref(false);
-const settings = reactive({ business_name: 'Almacen Montt', whatsapp_number: '', show_exact_stock: false });
+const settings = reactive({ business_name: 'Almacen Montt', whatsapp_number: '', pickup_details: '', show_exact_stock: false });
 provide('storeSettings', settings);
 const storeName = computed(() => settings.business_name.trim().split(/\s+/));
 
@@ -53,6 +52,7 @@ onMounted(async () => {
     settings.business_name = data.data?.business_name || settings.business_name;
     settings.show_exact_stock = data.data?.show_exact_stock;
     settings.payment_methods = data.data?.payment_methods;
+    settings.pickup_details = data.data?.pickup_details?.trim() ?? '';
     const phone = String(data.data?.whatsapp_number ?? '').replace(/\D/g, '');
     if (/^[1-9]\d{7,14}$/.test(phone) && phone !== '5491100000000') settings.whatsapp_number = phone;
   } catch (error) {
