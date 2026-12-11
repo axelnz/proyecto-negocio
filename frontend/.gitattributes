@@ -1,0 +1,2 @@
+# Match the line endings of the migrations already applied by Amplify.
+migrations/*.sql text eol=crlf
