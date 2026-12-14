@@ -1,10 +1,12 @@
 import { AxiosError } from 'axios';
 import { isAvailable, MAX_PER_PRODUCT, STOCK_STATUSES } from './stock';
+import { DEFAULT_HOURS } from './pickup';
 
 const databaseKey = 'almacen-mont.demo.db.v2';
 const shopSettings = {
   business_name: 'Almacen Montt',
   whatsapp_number: '',
+  opening_hours: DEFAULT_HOURS,
   pickup_details: '',
   show_out_of_stock: true
 };
@@ -124,6 +126,7 @@ function createOrder(database, values) {
     date: new Date().toISOString(),
     customer: String(values.customer ?? '').trim().slice(0, 60) || 'Cliente de prueba',
     customer_whatsapp: whatsapp,
+    pickup_at: values.pickup_at ?? null,
     notes: String(values.notes ?? '').trim().slice(0, 300),
     payment: values.payment,
     paid: false,
@@ -186,8 +189,8 @@ function list(database, path) {
 
 function write(database, method, path, body) {
   if (method === 'put' && path === '/settings') {
-    const { business_name, whatsapp_number, pickup_details, payment_methods } = body;
-    database.settings = { ...database.settings, business_name, whatsapp_number, pickup_details, payment_methods };
+    const { business_name, whatsapp_number, pickup_details, payment_methods, opening_hours } = body;
+    database.settings = { ...database.settings, business_name, whatsapp_number, pickup_details, payment_methods, opening_hours: opening_hours ?? database.settings.opening_hours };
     return database.settings;
   }
   if (method === 'post' && path === '/public/orders') return createOrder(database, body);

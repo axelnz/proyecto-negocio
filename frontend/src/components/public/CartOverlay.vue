@@ -22,8 +22,8 @@
           <h3 class="text-lg font-bold">{{ isDemo ? 'Pedido de prueba' : 'Pedido' }} #{{ savedOrder.id }}</h3>
           <p class="text-sm text-gray-700">Pendiente de confirmación</p>
         </div>
-        <p class="whitespace-pre-line break-words text-sm text-gray-700">{{ pickupDetails }}</p>
-        <p v-if="savedOrder.notify" class="text-sm text-gray-700">{{ isDemo ? 'El aviso por WhatsApp se simula desde el panel.' : 'Te avisamos por WhatsApp cuando esté listo.' }}</p>
+        <p v-if="pickupDetails" class="whitespace-pre-line break-words text-sm text-gray-700">{{ pickupDetails }}</p>
+        <p v-if="savedOrder.pickup_at" class="rounded-xl bg-green-50 px-3 py-2 text-base font-semibold text-green-900">Te esperamos {{ formatPickup(savedOrder.pickup_at) }} hs.</p>
         <p v-else-if="!isDemo && !settings.whatsapp_number" class="text-sm text-gray-700">Guardá el número de pedido para consultar con la tienda.</p>
         <details v-if="isDemo" class="rounded-xl border border-gray-200 p-3">
           <summary class="flex min-h-8 cursor-pointer items-center text-sm font-semibold text-primary-700">Ver mensaje de WhatsApp simulado</summary>
@@ -65,11 +65,9 @@
             {{ isDemo ? 'Nombre de prueba' : 'Nombre para el retiro' }} <span class="font-normal text-gray-600">(opcional)</span>
             <input v-model="customer" type="text" maxlength="60" :placeholder="isDemo ? 'Cliente de prueba' : ''" class="mt-1 min-h-11 w-full rounded-lg border border-gray-300 px-3 text-base font-normal" />
           </label>
-          <label>
-            WhatsApp para avisarte <span class="font-normal text-gray-600">(opcional)</span>
-            <input v-model="customerWhatsapp" type="tel" :autocomplete="isDemo ? 'off' : 'tel'" maxlength="30" placeholder="+54 9 11 …" class="mt-1 min-h-11 w-full rounded-lg border border-gray-300 px-3 text-base font-normal" />
-          </label>
         </div>
+
+        <PickupPicker v-if="savesOrders" v-model="pickupAt" :hours="settings.opening_hours" />
 
         <fieldset class="border-t border-gray-200 pb-4 pt-3">
           <legend class="float-left mb-2 w-full text-sm font-semibold">Forma de pago</legend>
@@ -104,7 +102,7 @@
           <span class="text-sm font-medium">Total</span>
           <span class="text-2xl font-black tracking-tighter tabular-nums">${{ cartStore.totalAmount.toLocaleString('es-AR') }}</span>
         </div>
-        <p v-if="savesOrders" class="whitespace-pre-line break-words text-sm text-gray-700">{{ pickupDetails }}</p>
+        <p v-if="savesOrders && pickupDetails" class="whitespace-pre-line break-words text-sm text-gray-700">{{ pickupDetails }}</p>
         <p v-if="blockingMessage" role="status" class="text-sm text-gray-700">{{ blockingMessage }}</p>
         <p v-if="orderError" role="alert" class="text-sm text-red-700">{{ orderError }}</p>
         <button v-if="savesOrders" type="button" :disabled="!paymentMethod || !!blockingMessage || isSubmitting"
@@ -127,6 +125,8 @@
 <script setup>
 import { computed, inject, ref, watch } from 'vue';
 import { MinusIcon, PlusIcon, XMarkIcon } from '@heroicons/vue/24/outline';
+import PickupPicker from './PickupPicker.vue';
+import { formatPickup } from '../../services/pickup';
 import { useCartStore } from '../../stores/cart';
 import { useAuthStore } from '../../stores/auth';
 import api from '../../services/api';
@@ -141,21 +141,19 @@ const settings = inject('storeSettings');
 const cartDialog = ref(null);
 const paymentMethod = ref('');
 const customer = ref('');
-const customerWhatsapp = ref('');
+const pickupAt = ref(null);
 const savedOrder = ref(null);
 const orderError = ref('');
 const isSubmitting = ref(false);
 let lastRequest;
 
 const acceptedPayments = computed(() => (settings.payment_methods ?? 'transferencia,efectivo').split(',').filter(Boolean));
-const pickupDetails = computed(() => settings.pickup_details ? `Retiro · ${settings.pickup_details}` : 'Retiro a coordinar con la tienda.');
-const whatsappNumber = computed(() => customerWhatsapp.value.trim().replace(/[\s()-]/g, ''));
+const pickupDetails = computed(() => settings.pickup_details ? `Retiro en ${settings.pickup_details}` : '');
 const blockingMessage = computed(() => {
   if (!acceptedPayments.value.length) return 'La tienda todavía no habilitó formas de pago.';
   if (cartStore.items.some(item => item.availableStock == null)) return 'Volvé al catálogo para actualizar el stock.';
   if (cartStore.items.some(item => item.quantity > item.availableStock)) return 'Revisá las cantidades disponibles.';
   if (!savesOrders && !settings.whatsapp_number) return 'WhatsApp de la tienda no disponible.';
-  if (customerWhatsapp.value.trim() && !/^\+[1-9]\d{7,14}$/.test(whatsappNumber.value)) return 'Ingresá el WhatsApp con código de país, por ejemplo +54.';
   return '';
 });
 
@@ -180,7 +178,7 @@ const savedOrderMessage = computed(() => {
     `${isDemo ? 'Pedido de prueba' : 'Pedido'} #${order.id} · ${order.customer}`,
     ...order.items.map(item => `${item.quantity} × ${item.name}`),
     `Total: $${order.total.toLocaleString('es-AR')}`,
-    `Retiro · ${order.payment}`,
+    order.pickup_at ? `Retiro ${formatPickup(order.pickup_at)} hs · ${order.payment}` : `Retiro · ${order.payment}`,
     order.notes
   ].filter(Boolean).join('\n');
 });
@@ -197,16 +195,15 @@ async function checkout() {
       customer: customer.value,
       payment: paymentMethod.value,
       notes: cartStore.observations,
-      whatsapp: whatsappNumber.value.slice(1)
+      pickup_at: pickupAt.value?.toISOString() ?? null
     };
     const fingerprint = JSON.stringify(payload);
     if (lastRequest?.fingerprint !== fingerprint) lastRequest = { fingerprint, id: crypto.randomUUID() };
     const { data } = await api.post('/public/orders', { ...payload, request_id: lastRequest.id });
-    savedOrder.value = { ...data.data, notify: Boolean(payload.whatsapp) };
+    savedOrder.value = { ...data.data, pickup_at: data.data.pickup_at ?? payload.pickup_at };
     lastRequest = undefined;
     cartStore.clearCart();
     customer.value = '';
-    customerWhatsapp.value = '';
     paymentMethod.value = '';
   } catch (error) {
     orderError.value = error.response?.data?.error || 'No se pudo guardar el pedido.';

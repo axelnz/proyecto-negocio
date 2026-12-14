@@ -19,7 +19,12 @@
           </h2>
           <span class="rounded-full px-2.5 py-1 text-xs font-semibold" :class="statuses[order.status].color">{{ statuses[order.status].label }}</span>
         </div>
-        <p class="mt-1 break-words text-sm text-gray-700">{{ order.customer }} · Retiro</p>
+        <p class="mt-1 break-words text-sm text-gray-700">{{ order.customer }}</p>
+        <p v-if="order.pickup_at" class="mt-1.5 inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-sm font-semibold"
+          :class="['pending', 'confirmed'].includes(order.status) && isSoon(order.pickup_at) ? 'bg-amber-100 text-amber-900' : 'bg-gray-100 text-gray-800'">
+          <ClockIcon class="h-4 w-4" aria-hidden="true" /> Retira {{ formatPickup(order.pickup_at) }} hs
+        </p>
+        <p v-else class="mt-1 text-sm text-gray-600">Retiro sin horario</p>
         <ul class="mt-3 divide-y divide-gray-100 border-y border-gray-100 text-sm">
           <li v-for="item in order.items" :key="item.id" class="flex justify-between gap-3 py-2">
             <span class="min-w-0 break-words">{{ item.quantity }} × {{ item.name }}</span>
@@ -38,14 +43,6 @@
             {{ action.label }}
           </button>
         </div>
-        <template v-if="order.status === 'ready' && order.customer_whatsapp">
-          <details v-if="isDemo" class="mt-2 text-sm text-gray-700">
-            <summary class="min-h-11 cursor-pointer py-3 font-semibold text-primary-700">Ver aviso de prueba</summary>
-            <p>{{ pickupNotice(order) }}</p>
-          </details>
-          <a v-else :href="`https://wa.me/${order.customer_whatsapp}?text=${encodeURIComponent(pickupNotice(order))}`" target="_blank" rel="noopener noreferrer"
-            class="mt-2 inline-flex min-h-11 items-center font-semibold text-primary-700 underline">Avisar por WhatsApp</a>
-        </template>
       </li>
     </ul>
   </section>
@@ -56,6 +53,13 @@ import { computed, onMounted, onUnmounted, ref } from 'vue';
 import api from '../../services/api';
 import { isDemo } from '../../services/demoMode';
 import { useOrdersStore } from '../../stores/orders';
+import { ClockIcon } from '@heroicons/vue/24/outline';
+import { formatPickup } from '../../services/pickup';
+
+// Retiro en menos de 45 minutos: se resalta para prepararlo primero.
+// Los pedidos activos se ordenan por hora de retiro; los que no tienen horario, al final.
+const pickupTime = order => order.pickup_at ? new Date(order.pickup_at).getTime() : Infinity;
+const isSoon = value => new Date(value) - Date.now() < 45 * 60000;
 
 const ordersStore = useOrdersStore();
 const orders = computed(() => ordersStore.orders);
@@ -71,7 +75,8 @@ const statuses = {
   cancelled: { label: 'Cancelado', color: 'bg-gray-100 text-gray-700', priority: 4 }
 };
 const sortedOrders = computed(() => [...orders.value].sort((left, right) =>
-  statuses[left.status].priority - statuses[right.status].priority || right.id - left.id
+  statuses[left.status].priority - statuses[right.status].priority ||
+  (statuses[left.status].priority < 3 ? pickupTime(left) - pickupTime(right) : 0) || right.id - left.id
 ));
 const nextActions = {
   pending: { id: 'confirm', label: 'Confirmar', primary: true },
@@ -89,9 +94,6 @@ function actionsFor(order) {
   return actions;
 }
 
-function pickupNotice(order) {
-  return `¡Hola! Tu pedido #${order.id} ya está listo para retirar.`;
-}
 
 async function changeOrder(order, action) {
   busy.value = order.id;
