@@ -67,6 +67,12 @@ function productData(database, product) {
   };
 }
 
+// Como en la base: el catálogo manda solo la miniatura de la foto principal.
+function catalogData(database, product) {
+  const { photo, photo_thumb, extra_photos, ...data } = productData(database, product);
+  return { ...data, images: photo ? [{ url: photo_thumb || photo }] : [] };
+}
+
 function findEntry(collection, id) {
   const entry = collection.find(item => item.id === Number(id));
   if (!entry) throw new DemoError('No se encontró el registro.', 404);
@@ -91,6 +97,8 @@ function upsertProduct(database, id, values) {
     !STOCK_STATUSES.some(status => status.value === product.stock_status)) {
     throw new DemoError('Revisá el nombre, el precio y el stock.');
   }
+
+  if (!product.photo || (product.photo !== previous.photo && product.photo_thumb === previous.photo_thumb)) product.photo_thumb = '';
 
   if (id) database.products[database.products.indexOf(previous)] = product;
   else database.products.push(product);
@@ -162,8 +170,9 @@ function updateOrder(database, id, action) {
 }
 
 function list(database, path) {
-  if (path === '/public/products') return database.products.filter(publicProduct).map(product => productData(database, product));
+  if (path === '/public/products') return database.products.filter(publicProduct).map(product => catalogData(database, product));
   if (path === '/products') return database.products.map(product => productData(database, product));
+  if (path === '/products/missing-thumbs') return database.products.filter(product => product.photo && !product.photo_thumb).map(product => product.id);
   if (path === '/public/categories') return database.categories.filter(category => category.active);
   if (path === '/public/settings' || path === '/settings') return database.settings;
   if (path === '/orders') return database.orders;
@@ -206,6 +215,12 @@ function write(database, method, path, body) {
   if (method === 'post' && path === '/products') return upsertProduct(database, null, body);
   const productId = path.match(/^\/products\/(\d+)$/)?.[1];
   if (method === 'put' && productId) return upsertProduct(database, productId, body);
+  const thumbId = path.match(/^\/products\/(\d+)\/thumb$/)?.[1];
+  if (method === 'patch' && thumbId) {
+    const product = findEntry(database.products, thumbId);
+    if (product.photo && !product.photo_thumb) product.photo_thumb = body.photo_thumb;
+    return [{ id: product.id }];
+  }
   const orderId = path.match(/^\/orders\/(\d+)$/)?.[1];
   if (method === 'patch' && orderId) return updateOrder(database, orderId, body.action);
   const moveId = Number(path.match(/^\/categories\/(\d+)\/move$/)?.[1]);

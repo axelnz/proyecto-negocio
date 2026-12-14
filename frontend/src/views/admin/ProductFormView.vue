@@ -129,6 +129,7 @@ import api from '../../services/api';
 import { isDemo } from '../../services/demoMode';
 import { savesOrders } from '../../services/amplifyMode';
 import { STOCK_STATUSES } from '../../services/stock';
+import { compressPhoto, createThumb } from '../../services/photos';
 import { ArrowLeftIcon, PlusIcon, TrashIcon } from '@heroicons/vue/24/outline';
 import QuickCreateModal from '../../components/admin/QuickCreateModal.vue';
 
@@ -271,17 +272,8 @@ async function loadPhoto(event) {
   try {
     if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) throw new Error('Formato de foto inválido.');
     bitmap = await createImageBitmap(file);
-    const scale = Math.min(1, 800 / Math.max(bitmap.width, bitmap.height));
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-    const context = canvas.getContext('2d', { alpha: false });
-    context.fillStyle = '#fff';
-    context.fillRect(0, 0, canvas.width, canvas.height);
-    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    const image = canvas.toDataURL('image/jpeg', 0.72);
-    const compressed = image.length <= 245760 ? image : canvas.toDataURL('image/jpeg', 0.45);
-    if (compressed.length > 245760) throw new Error('La foto es demasiado grande.');
+    const compressed = compressPhoto(bitmap);
+    if (!compressed) throw new Error('La foto es demasiado grande.');
     if (photos.value.length < MAX_PHOTOS) photos.value.push(compressed);
   } catch (error) {
     const message = error.message === 'La foto es demasiado grande.' ? error.message : 'Elegí una foto válida en JPG, PNG o WebP.';
@@ -302,6 +294,7 @@ const saveProduct = async () => {
       const payload = { ...form };
       if (savesOrders) {
         payload.photo = photos.value[0] ?? '';
+        payload.photo_thumb = await createThumb(payload.photo);
         payload.extra_photos = photos.value.slice(1);
       }
       if (!payload.category_id) payload.category_id = null;

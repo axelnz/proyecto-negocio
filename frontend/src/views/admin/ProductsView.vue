@@ -162,6 +162,8 @@ import api from '../../services/api';
 import PurchaseOrderModal from '../../components/admin/PurchaseOrderModal.vue';
 import { STOCK_STATUSES } from '../../services/stock';
 import { matchesSearch } from '../../services/search';
+import { fillMissingThumbs } from '../../services/photos';
+import { savesOrders } from '../../services/amplifyMode';
 import { MagnifyingGlassIcon } from '@heroicons/vue/24/outline';
 
 const route = useRoute();
@@ -263,7 +265,8 @@ const showFeedback = (type, msg) => {
   setTimeout(() => feedback.value = null, 4000);
 };
 
-onMounted(() => {
-  fetchProducts();
+onMounted(async () => {
+  await fetchProducts();
+  if (savesOrders) fillMissingThumbs();
 });
 </script>

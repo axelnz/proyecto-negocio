@@ -15,9 +15,12 @@ const resources = {
   products: [
     'name', 'category_id', 'brand_id', 'supplier_id', 'short_description', 'full_description',
     'price', 'stock_status', 'visible_en_web', 'destacado', 'en_promocion',
-    'custom_label', 'activo', 'photo', 'extra_photos'
+    'custom_label', 'activo', 'photo', 'photo_thumb', 'extra_photos'
   ]
 };
+
+// El listado del panel no muestra fotos: pedirlas lo haría pesado sin necesidad.
+const productListColumns = 'id,name,category_id,brand_id,supplier_id,price,stock_status,visible_en_web,destacado,en_promocion,custom_label,activo';
 
 function fields(body, names) {
   return Object.fromEntries(names.filter(name => name in body).map(name => [name, body[name]]));
@@ -50,7 +53,7 @@ async function requestResource(backend, method, resource, id, toggle, body) {
   const table = () => backend.from(`mont_${resource}`);
   const products = resource === 'products';
   if (method === 'get') {
-    const columns = products ? '*,mont_categories(name),mont_brands(name),mont_suppliers(name,phone)' : '*';
+    const columns = products ? `${id ? '*' : productListColumns},mont_categories(name),mont_brands(name),mont_suppliers(name,phone)` : '*';
     const query = table().select(columns);
     if (id) {
       const result = await dataFrom(query.eq('id', id).single());
@@ -63,6 +66,7 @@ async function requestResource(backend, method, resource, id, toggle, body) {
 
   const values = fields(body, resources[resource]);
   if (values.photo === '') values.photo = null;
+  if (values.photo_thumb === '') values.photo_thumb = null;
   if (method === 'post' && !id) return dataFrom(table().insert(values).select().single());
   if (method === 'put' && id) return dataFrom(table().update(values).eq('id', id).select().single());
   if (method === 'patch' && id && toggle && !products) {
@@ -120,6 +124,16 @@ async function request(backend, method, path, body) {
   const moveCategory = path.match(/^\/categories\/(\d+)\/move$/)?.[1];
   if (method === 'patch' && moveCategory) {
     return dataFrom(backend.rpc('mont_move_category', { p_id: Number(moveCategory), p_delta: body.delta > 0 ? 1 : -1 }));
+  }
+
+  if (method === 'get' && path === '/products/missing-thumbs') {
+    const rows = await dataFrom(backend.from('mont_products').select('id').not('photo', 'is', null).is('photo_thumb', null).order('id'));
+    return rows.map(row => row.id);
+  }
+  const thumbId = path.match(/^\/products\/(\d+)\/thumb$/)?.[1];
+  if (method === 'patch' && thumbId) {
+    // Solo si sigue sin miniatura: no pisa la de una foto que se haya cambiado mientras tanto.
+    return dataFrom(backend.from('mont_products').update({ photo_thumb: body.photo_thumb }).eq('id', thumbId).is('photo_thumb', null).select('id'));
   }
 
   const [, resource, id, toggle] = path.match(/^\/(categories|brands|suppliers|products)(?:\/(\d+)(\/toggle)?)?$/) ?? [];
