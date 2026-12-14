@@ -1,9 +1,9 @@
 <template>
   <div class="pb-20">
-    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4">
+    <div class="mb-4 flex items-center justify-between gap-3">
       <h1 class="text-2xl font-bold tracking-tight">Productos</h1>
-      <router-link to="/admin/products/new" class="min-h-11 rounded-lg bg-primary-600 px-3 py-3 text-sm font-semibold text-white hover:bg-primary-700">
-        + Nuevo producto
+      <router-link to="/admin/products/new" aria-label="Nuevo producto" class="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl bg-primary-600 px-4 text-sm font-semibold text-white hover:bg-primary-700">
+        <PlusIcon class="h-5 w-5" aria-hidden="true" /> Nuevo
       </router-link>
     </div>
 
@@ -34,11 +34,13 @@
       <p v-if="searchQuery.trim()" role="status" class="text-sm text-gray-600">{{ filteredProducts.length }} de {{ products.length }}</p>
     </div>
 
-    <div v-if="products.length" role="group" aria-label="Filtrar productos" class="mb-4 flex flex-wrap gap-2">
+    <div v-if="products.length" role="group" aria-label="Filtrar productos" class="mb-4 grid max-w-md grid-cols-4 gap-1 rounded-2xl border border-gray-200 bg-white p-1">
       <button v-for="filter in filters" :key="filter.id" type="button" :aria-pressed="activeFilter === filter.id" @click="setFilter(filter.id)"
-        class="min-h-11 rounded-xl border px-3 text-sm font-semibold transition-colors"
-        :class="activeFilter === filter.id ? 'border-primary-600 bg-primary-600 text-white' : 'border-gray-300 bg-white text-gray-800 hover:bg-gray-50'">
-        {{ filter.label }} <span class="tabular-nums">({{ filter.count }})</span>
+        class="min-h-14 min-w-0 rounded-xl py-1.5 transition-colors"
+        :class="activeFilter === filter.id ? 'bg-primary-600 text-white' : 'text-gray-700 hover:bg-gray-100'">
+        <span class="block text-lg font-bold leading-tight tabular-nums"
+          :class="activeFilter !== filter.id && (filter.id === 'low-stock' && filter.count ? 'text-orange-700' : 'text-gray-900')">{{ filter.count }}</span>
+        <span class="block text-xs font-semibold">{{ filter.label }}</span>
       </button>
     </div>
 
@@ -160,7 +162,7 @@ import { STOCK_STATUSES } from '../../services/stock';
 import { matchesSearch } from '../../services/search';
 import { fillMissingThumbs } from '../../services/photos';
 import { savesOrders } from '../../services/amplifyMode';
-import { MagnifyingGlassIcon } from '@heroicons/vue/24/outline';
+import { MagnifyingGlassIcon, PlusIcon } from '@heroicons/vue/24/outline';
 
 const route = useRoute();
 const router = useRouter();
@@ -178,8 +180,8 @@ const updatingRows = reactive({});
 // Las condiciones son las mismas que usa el resumen del inicio.
 const FILTERS = [
    { id: 'all', label: 'Todos', matches: () => true },
-   { id: 'low-stock', label: 'Stock bajo o agotados', matches: p => p.activo && p.stock_status !== 'normal' },
-   { id: 'promo', label: 'En oferta', matches: p => Boolean(p.en_promocion) },
+   { id: 'low-stock', label: 'Stock bajo', matches: p => p.activo && p.stock_status !== 'normal' },
+   { id: 'promo', label: 'Ofertas', matches: p => Boolean(p.en_promocion) },
    { id: 'featured', label: 'Destacados', matches: p => Boolean(p.destacado) }
 ];
 const currentFilter = computed(() => FILTERS.find(filter => filter.id === route.query.filter) ?? FILTERS[0]);
