@@ -170,7 +170,7 @@ function updateOrder(database, id, action) {
 }
 
 function list(database, path) {
-  if (path === '/public/products') return database.products.filter(publicProduct).map(product => catalogData(database, product));
+  if (path === '/public/products') return database.products.filter(publicProduct).filter(product => database.settings.show_out_of_stock !== false || product.stock_status !== 'sin_stock').map(product => catalogData(database, product));
   if (path === '/products') return database.products.map(product => productData(database, product));
   if (path === '/products/missing-thumbs') return database.products.filter(product => product.photo && !product.photo_thumb).map(product => product.id);
   if (path === '/public/categories') return database.categories.filter(category => category.active);
@@ -207,8 +207,8 @@ function list(database, path) {
 
 function write(database, method, path, body) {
   if (method === 'put' && path === '/settings') {
-    const { business_name, whatsapp_number, pickup_details, payment_methods, opening_hours, order_tracking } = body;
-    database.settings = { ...database.settings, business_name, whatsapp_number, pickup_details, payment_methods, opening_hours: opening_hours ?? database.settings.opening_hours, order_tracking: Boolean(order_tracking) };
+    const { business_name, whatsapp_number, pickup_details, payment_methods, opening_hours, order_tracking, show_out_of_stock } = body;
+    database.settings = { ...database.settings, business_name, whatsapp_number, pickup_details, payment_methods, opening_hours: opening_hours ?? database.settings.opening_hours, order_tracking: Boolean(order_tracking), show_out_of_stock: show_out_of_stock ?? database.settings.show_out_of_stock };
     return database.settings;
   }
   if (method === 'post' && path === '/public/orders') return createOrder(database, body);

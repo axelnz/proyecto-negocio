@@ -21,18 +21,6 @@
        </button>
     </div>
 
-    <!-- Indicador de Filtro Activo -->
-    <div v-if="activeFilter" class="mb-6 flex items-center bg-indigo-50 border border-indigo-100 p-4 rounded-2xl shadow-sm animate-in fade-in slide-in-from-top-4 duration-500">
-       <span class="flex items-center justify-center w-10 h-10 bg-indigo-100 rounded-xl mr-4 text-xl">ℹ️</span>
-       <div class="flex-grow">
-          <p class="text-sm text-indigo-900 font-bold uppercase tracking-widest leading-none mb-1">Filtro Activo</p>
-          <p class="text-lg text-indigo-700 font-medium capitalize">{{ activeFilterLabel }}</p>
-       </div>
-       <button @click="clearFilter" class="px-5 py-2 bg-white text-indigo-600 border border-indigo-200 rounded-xl font-bold hover:bg-indigo-600 hover:text-white transition-all shadow-sm">
-          Ver todos
-       </button>
-    </div>
-
     <div v-if="feedback" :class="feedback.type === 'error' ? 'bg-red-50 text-red-700 border-red-200' : 'bg-green-50 text-green-700 border-green-200'" class="p-4 rounded-xl border mb-6 shadow-sm font-medium">
       {{ feedback.msg }}
     </div>
@@ -44,6 +32,14 @@
           class="h-12 w-full rounded-xl border border-gray-300 bg-white pl-10 pr-3 text-base placeholder:text-gray-500" />
       </div>
       <p v-if="searchQuery.trim()" role="status" class="text-sm text-gray-600">{{ filteredProducts.length }} de {{ products.length }}</p>
+    </div>
+
+    <div v-if="products.length" role="group" aria-label="Filtrar productos" class="mb-4 flex flex-wrap gap-2">
+      <button v-for="filter in filters" :key="filter.id" type="button" :aria-pressed="activeFilter === filter.id" @click="setFilter(filter.id)"
+        class="min-h-11 rounded-xl border px-3 text-sm font-semibold transition-colors"
+        :class="activeFilter === filter.id ? 'border-primary-600 bg-primary-600 text-white' : 'border-gray-300 bg-white text-gray-800 hover:bg-gray-50'">
+        {{ filter.label }} <span class="tabular-nums">({{ filter.count }})</span>
+      </button>
     </div>
 
     <!-- Tabla -->
@@ -78,7 +74,7 @@
           <span v-if="updatingRows[product.id]?.success" role="status" class="ml-2 text-sm text-green-800">Guardado</span>
         </li>
       </ul>
-      <div v-if="!filteredProducts.length" class="px-4 py-8 text-center text-sm text-gray-600">{{ searchQuery.trim() ? `No encontramos "${searchQuery.trim()}".` : 'Sin productos.' }}</div>
+      <div v-if="!filteredProducts.length" class="px-4 py-8 text-center text-sm text-gray-600">{{ emptyMessage }}</div>
       <div v-else class="hidden overflow-x-auto lg:block">
         <table class="w-full text-left border-collapse whitespace-nowrap">
           <thead class="bg-gray-50/50 text-gray-400 border-b border-gray-100 uppercase text-[10px] font-black tracking-widest">
@@ -178,26 +174,26 @@ const isOrderModalOpen = ref(false);
 
 const updatingRows = reactive({});
 
-const activeFilter = computed(() => route.query.filter || null);
-const activeFilterLabel = computed(() => {
-   switch(activeFilter.value) {
-      case 'low-stock': return 'Stock bajo o sin stock (necesita reposición)';
-      case 'featured': return 'Destacados en Vidriera';
-      case 'promo': return 'Ofertas y Promociones';
-      default: return 'Filtro personalizado';
-   }
-});
+// El filtro vive en la dirección (?filter=), así el inicio puede abrir Productos ya filtrado.
+// Las condiciones son las mismas que usa el resumen del inicio.
+const FILTERS = [
+   { id: 'all', label: 'Todos', matches: () => true },
+   { id: 'low-stock', label: 'Stock bajo o agotados', matches: p => p.activo && p.stock_status !== 'normal' },
+   { id: 'promo', label: 'En oferta', matches: p => Boolean(p.en_promocion) },
+   { id: 'featured', label: 'Destacados', matches: p => Boolean(p.destacado) }
+];
+const currentFilter = computed(() => FILTERS.find(filter => filter.id === route.query.filter) ?? FILTERS[0]);
+const activeFilter = computed(() => currentFilter.value.id);
+const filters = computed(() => FILTERS.map(filter => ({ ...filter, count: products.value.filter(filter.matches).length })));
 
-const filteredProducts = computed(() => {
-   return products.value.filter(p => {
-      if (!matchesSearch(searchQuery.value, p.name, p.brand_name, p.supplier_name, p.category_name)) return false;
-      if (activeFilter.value === 'low-stock') {
-         return p.stock_status === 'bajo' || p.stock_status === 'sin_stock';
-      }
-      if (activeFilter.value === 'featured') return !!p.destacado;
-      if (activeFilter.value === 'promo') return !!p.en_promocion;
-      return true;
-   });
+const filteredProducts = computed(() => products.value.filter(p =>
+   currentFilter.value.matches(p) && matchesSearch(searchQuery.value, p.name, p.brand_name, p.supplier_name, p.category_name)));
+
+const emptyMessage = computed(() => {
+   const query = searchQuery.value.trim();
+   const place = activeFilter.value === 'all' ? '' : ` en "${currentFilter.value.label}"`;
+   if (query) return `No encontramos "${query}"${place}.`;
+   return place ? `No hay productos${place}.` : 'Sin productos.';
 });
 
 const isAllSelected = computed(() => {
@@ -224,8 +220,9 @@ const toggleAll = () => {
    }
 };
 
-const clearFilter = () => {
-   router.push('/admin/products');
+const setFilter = (id) => {
+   if (id === activeFilter.value) return;
+   router.replace({ query: id === 'all' ? {} : { filter: id } });
    selectedIds.value.clear();
 };
 
