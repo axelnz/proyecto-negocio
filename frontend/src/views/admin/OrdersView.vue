@@ -1,6 +1,9 @@
 <template>
   <section class="mx-auto max-w-3xl">
-    <h1 class="mb-4 text-2xl font-bold tracking-tight">{{ isDemo ? 'Pedidos de prueba' : 'Pedidos' }}</h1>
+    <div class="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+      <h1 class="text-2xl font-bold tracking-tight">{{ isDemo ? 'Pedidos de prueba' : 'Pedidos' }}</h1>
+      <p class="text-xs text-gray-500">Se actualiza solo</p>
+    </div>
     <p v-if="error" role="alert" class="mb-3 rounded-xl bg-red-50 p-3 text-sm text-red-800">{{ error }}</p>
     <p v-if="isLoading" role="status" class="py-4 text-sm text-gray-600">Cargando pedidos…</p>
     <div v-else-if="!orders.length" class="rounded-2xl border border-gray-200 bg-white p-5">
@@ -8,9 +11,12 @@
       <router-link to="/" class="mt-2 inline-flex min-h-11 items-center font-semibold text-primary-700 underline">{{ isDemo ? 'Simular una compra' : 'Ver tienda' }}</router-link>
     </div>
     <ul v-else class="space-y-3">
-      <li v-for="order in sortedOrders" :key="order.id" class="rounded-2xl border border-gray-200 bg-white p-4 sm:p-5">
+      <li v-for="order in sortedOrders" :key="order.id" class="rounded-2xl border bg-white p-4 transition-colors sm:p-5"
+        :class="ordersStore.newIds.includes(order.id) ? 'border-amber-400 ring-2 ring-amber-200' : 'border-gray-200'">
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <h2 class="text-lg font-bold">Pedido #{{ order.id }}</h2>
+          <h2 class="text-lg font-bold">Pedido #{{ order.id }}
+            <span v-if="ordersStore.newIds.includes(order.id)" class="ml-1 rounded-full bg-amber-400 px-2 py-0.5 align-middle text-xs font-bold text-amber-950">Nuevo</span>
+          </h2>
           <span class="rounded-full px-2.5 py-1 text-xs font-semibold" :class="statuses[order.status].color">{{ statuses[order.status].label }}</span>
         </div>
         <p class="mt-1 break-words text-sm text-gray-700">{{ order.customer }} · Retiro</p>
@@ -46,14 +52,17 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
 import api from '../../services/api';
 import { isDemo } from '../../services/demoMode';
+import { useOrdersStore } from '../../stores/orders';
 
-const orders = ref([]);
-const isLoading = ref(true);
+const ordersStore = useOrdersStore();
+const orders = computed(() => ordersStore.orders);
+const isLoading = computed(() => !ordersStore.loaded);
 const busy = ref(null);
-const error = ref('');
+const actionError = ref('');
+const error = computed(() => actionError.value || ordersStore.error);
 const statuses = {
   pending: { label: 'Pendiente', color: 'bg-amber-100 text-amber-900', priority: 0 },
   confirmed: { label: 'Confirmado', color: 'bg-primary-100 text-primary-800', priority: 1 },
@@ -86,25 +95,23 @@ function pickupNotice(order) {
 
 async function changeOrder(order, action) {
   busy.value = order.id;
-  error.value = '';
+  actionError.value = '';
   try {
     const { data } = await api.patch(`/orders/${order.id}`, { action });
-    orders.value = orders.value.map(entry => entry.id === order.id ? data.data : entry);
+    ordersStore.replace(data.data);
   } catch (problem) {
-    error.value = problem.response?.data?.error || 'No se pudo actualizar el pedido.';
+    actionError.value = problem.response?.data?.error || 'No se pudo actualizar el pedido.';
   } finally {
     busy.value = null;
   }
 }
 
-onMounted(async () => {
-  try {
-    const { data } = await api.get('/orders');
-    orders.value = data.data;
-  } catch (problem) {
-    error.value = problem.response?.data?.error || 'No se pudieron cargar los pedidos.';
-  } finally {
-    isLoading.value = false;
-  }
+onMounted(() => {
+  ordersStore.start();
+  ordersStore.refresh();
+});
+onUnmounted(() => {
+  ordersStore.markSeen();
+  ordersStore.stop();
 });
 </script>

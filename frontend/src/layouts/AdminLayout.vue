@@ -5,6 +5,7 @@
       <nav aria-label="Panel" class="flex flex-1 flex-col gap-1 overflow-y-auto px-3">
         <router-link v-for="link in navigation" :key="link.to" :to="link.to" exact-active-class="bg-primary-50 text-primary-600" class="rounded-lg px-3 py-3 text-sm font-semibold hover:bg-gray-100">
           {{ link.label }}
+          <span v-if="link.to === '/admin/orders' && ordersStore.pendingCount" class="ml-1 rounded-full bg-amber-400 px-1.5 text-xs font-bold text-amber-950">{{ ordersStore.pendingCount }}</span>
         </router-link>
         <router-link to="/" class="rounded-lg px-3 py-3 text-sm font-semibold text-gray-600 hover:bg-gray-100">Ver tienda</router-link>
       </nav>
@@ -17,7 +18,7 @@
         <span class="hidden min-w-0 truncate text-sm font-medium text-gray-700 md:block">{{ authStore.user?.name }}</span>
         <div class="flex items-center gap-2 md:hidden">
           <router-link to="/admin/products" class="rounded-lg bg-primary-50 px-3 py-3 text-sm font-semibold text-primary-600">Productos</router-link>
-          <router-link v-if="savesOrders" to="/admin/orders" class="rounded-lg px-2 py-3 text-sm font-semibold text-primary-700">Pedidos</router-link>
+          <router-link v-if="savesOrders" to="/admin/orders" class="rounded-lg px-2 py-3 text-sm font-semibold text-primary-700">Pedidos<span v-if="ordersStore.pendingCount" class="ml-1 rounded-full bg-amber-400 px-1.5 text-xs font-bold text-amber-950">{{ ordersStore.pendingCount }}</span></router-link>
           <details ref="mobileMenu" class="relative">
             <summary class="grid h-11 w-11 cursor-pointer list-none place-items-center rounded-lg border border-gray-300 [&::-webkit-details-marker]:hidden">
               <Bars3Icon class="h-5 w-5" aria-hidden="true" />
@@ -26,6 +27,7 @@
             <nav aria-label="Panel" class="absolute right-0 top-full mt-2 grid w-48 gap-1 rounded-xl border border-gray-200 bg-white p-1.5 shadow-lg">
               <router-link v-for="link in navigation" :key="link.to" :to="link.to" exact-active-class="bg-primary-50 text-primary-600" class="rounded-lg px-3 py-3 text-sm font-semibold hover:bg-gray-100" @click="mobileMenu.open = false">
                 {{ link.label }}
+          <span v-if="link.to === '/admin/orders' && ordersStore.pendingCount" class="ml-1 rounded-full bg-amber-400 px-1.5 text-xs font-bold text-amber-950">{{ ordersStore.pendingCount }}</span>
               </router-link>
               <router-link to="/" class="rounded-lg px-3 py-3 text-sm font-semibold hover:bg-gray-100" @click="mobileMenu.open = false">Ver tienda</router-link>
               <button v-if="!isDemo" type="button" class="min-h-11 rounded-lg px-3 text-left text-sm font-semibold hover:bg-gray-100" @click="logout">Cerrar sesión</button>
@@ -44,7 +46,8 @@
 
 <script setup>
 import { canManageUsers } from '../services/roles';
-import { computed, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watchEffect } from 'vue';
+import { useOrdersStore } from '../stores/orders';
 import { useRouter } from 'vue-router';
 import { Bars3Icon } from '@heroicons/vue/24/outline';
 import { useAuthStore } from '../stores/auth';
@@ -52,6 +55,15 @@ import { isDemo } from '../services/demoMode';
 import { savesOrders } from '../services/amplifyMode';
 
 const router = useRouter();
+const ordersStore = useOrdersStore();
+const baseTitle = document.title;
+onMounted(() => { if (savesOrders) ordersStore.start(); });
+onUnmounted(() => { if (savesOrders) ordersStore.stop(); document.title = baseTitle; });
+watchEffect(() => {
+  if (!savesOrders) return;
+  const count = ordersStore.pendingCount;
+  document.title = `${count ? `(${count}) ` : ''}Panel · Almacen Montt`;
+});
 const authStore = useAuthStore();
 const mobileMenu = ref(null);
 const logoutError = ref('');
