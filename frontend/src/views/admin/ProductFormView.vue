@@ -18,11 +18,18 @@
           <span class="field-label">Precio ($)</span>
           <input v-model.number="form.price" type="number" inputmode="decimal" step="0.01" min="0" required class="product-field" />
         </label>
-        <label class="min-w-0">
-          <span class="field-label">Stock</span>
-          <input v-model.number="form.stock_actual" type="number" inputmode="numeric" step="1" min="0" required class="product-field" />
-        </label>
       </div>
+
+      <fieldset>
+        <legend class="field-label">Stock</legend>
+        <div class="grid grid-cols-3 gap-2">
+          <button v-for="status in STOCK_STATUSES" :key="status.value" type="button"
+            :aria-pressed="form.stock_status === status.value"
+            :class="form.stock_status === status.value ? status.active : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50'"
+            class="min-h-11 rounded-lg border px-2 text-sm font-semibold"
+            @click="form.stock_status = status.value">{{ status.label }}</button>
+        </div>
+      </fieldset>
 
       <label class="block">
         <span class="field-label">Categoría</span>
@@ -74,10 +81,6 @@
             </select>
           </label>
           <label class="min-w-0">
-            <span class="field-label">Stock mínimo</span>
-            <input v-model.number="form.stock_minimo" type="number" inputmode="numeric" step="1" min="0" required class="product-field" />
-          </label>
-          <label class="min-w-0">
             <span class="field-label">Etiqueta</span>
             <input v-model="form.custom_label" type="text" maxlength="50" placeholder="Ej: Nuevo" class="product-field" />
           </label>
@@ -108,6 +111,7 @@ import { useRoute, useRouter } from 'vue-router';
 import api from '../../services/api';
 import { isDemo } from '../../services/demoMode';
 import { savesOrders } from '../../services/amplifyMode';
+import { STOCK_STATUSES } from '../../services/stock';
 import QuickCreateModal from '../../components/admin/QuickCreateModal.vue';
 
 const route = useRoute();
@@ -140,8 +144,7 @@ const form = reactive({
    brand_id: null,
    supplier_id: null,
    price: 0,
-   stock_actual: 0,
-   stock_minimo: 0,
+   stock_status: 'normal',
    visible_en_web: true,
    destacado: false,
    en_promocion: false,
@@ -215,8 +218,7 @@ const loadProductData = async (targetId) => {
       form.brand_id = p.brand_id;
       form.supplier_id = p.supplier_id;
       form.price = Number(p.price);
-      form.stock_actual = p.stock_actual;
-      form.stock_minimo = p.stock_minimo;
+      form.stock_status = p.stock_status || 'normal';
       form.visible_en_web = !!p.visible_en_web;
       form.destacado = !!p.destacado;
       form.en_promocion = !!p.en_promocion;

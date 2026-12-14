@@ -59,13 +59,13 @@
             <router-link :to="`/admin/products/${product.id}/edit`" :aria-label="`Editar ${product.name}`"
               class="inline-flex min-h-11 shrink-0 items-center rounded-lg border border-gray-300 px-2 text-sm font-semibold hover:bg-gray-100">Editar</router-link>
           </div>
-          <label class="ml-2 inline-flex items-center gap-2 text-sm font-medium text-gray-700">
-            Stock
-            <input type="number" min="0" step="1" inputmode="numeric" v-model.number="product.stock_actual"
-              :aria-label="`Stock de ${product.name}`" :disabled="updatingRows[product.id]?.loading"
-              class="min-h-11 w-20 rounded-lg border border-gray-300 px-2 text-base text-gray-900"
-              @blur="updateStock(product)" @keyup.enter="$event.target.blur()" />
-          </label>
+          <div class="inline-flex gap-1" role="group" :aria-label="`Stock de ${product.name}`">
+            <button v-for="status in STOCK_STATUSES" :key="status.value" type="button"
+              :aria-pressed="product.stock_status === status.value" :disabled="updatingRows[product.id]?.loading"
+              :class="product.stock_status === status.value ? status.active : 'border-gray-300 bg-white text-gray-600 hover:bg-gray-50'"
+              class="min-h-11 rounded-lg border px-2 text-xs font-semibold disabled:opacity-60"
+              @click="updateStock(product, status.value)">{{ status.label }}</button>
+          </div>
           <span v-if="updatingRows[product.id]?.success" role="status" class="ml-2 text-sm text-green-800">Guardado</span>
         </li>
       </ul>
@@ -84,8 +84,7 @@
               </th>
               <th class="p-5">Producto</th>
               <th class="p-5">Proveedor / Marca</th>
-              <th class="p-5 text-center">Stock Actual</th>
-              <th class="p-5 text-center">Mínimo</th>
+              <th class="p-5 text-center">Stock</th>
               <th class="p-5 text-right">Acciones</th>
             </tr>
           </thead>
@@ -113,26 +112,18 @@
               <!-- Celda Stock Editable -->
               <td class="p-5 text-center">
                  <div class="inline-flex items-center">
-                    <input 
-                      type="number" 
-                      v-model.number="product.stock_actual"
-                      @blur="updateStock(product)"
-                      @keyup.enter="$event.target.blur()"
-                      :disabled="updatingRows[product.id]?.loading"
-                      class="w-20 px-3 py-1.5 rounded-xl text-sm font-black border-b-2 text-center transition-all focus:ring-2 focus:ring-primary-500 focus:outline-none"
-                      :class="[
-                        product.stock_actual <= 0 ? 'bg-red-500 text-white border-red-600' : 
-                        (product.stock_actual < (product.stock_minimo || 10) ? 'bg-orange-500 text-white border-orange-600' : 'bg-green-500 text-white border-green-600'),
-                      ]"
-                    />
+                    <div class="inline-flex gap-1" role="group" :aria-label="`Stock de ${product.name}`">
+                      <button v-for="status in STOCK_STATUSES" :key="status.value" type="button"
+                        :aria-pressed="product.stock_status === status.value" :disabled="updatingRows[product.id]?.loading"
+                        :class="product.stock_status === status.value ? status.active : 'border-gray-300 bg-white text-gray-600 hover:bg-gray-50'"
+                        class="min-h-11 rounded-lg border px-2 text-xs font-semibold disabled:opacity-60"
+                        @click="updateStock(product, status.value)">{{ status.label }}</button>
+                    </div>
                     <div class="ml-2 w-5 flex items-center justify-center">
                        <span v-if="updatingRows[product.id]?.loading" class="w-4 h-4 border-2 border-primary-500 border-t-transparent rounded-full animate-spin"></span>
                        <span v-if="updatingRows[product.id]?.success" class="text-green-500 font-bold text-lg">✓</span>
                     </div>
                  </div>
-              </td>
-              <td class="p-5 text-center text-sm text-gray-400 font-bold border-r border-gray-50 italic">
-                 {{ product.stock_minimo || '-' }}
               </td>
               <td class="p-5 text-right space-x-2">
                 <router-link :to="`/admin/products/${product.id}/edit`" class="inline-flex items-center px-4 py-2 bg-gray-100 text-gray-700 rounded-xl font-bold text-xs hover:bg-indigo-600 hover:text-white transition shadow-sm border-b-2 border-gray-200 hover:border-indigo-700">
@@ -160,6 +151,7 @@ import { ref, reactive, onMounted, computed } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import api from '../../services/api';
 import PurchaseOrderModal from '../../components/admin/PurchaseOrderModal.vue';
+import { STOCK_STATUSES } from '../../services/stock';
 
 const route = useRoute();
 const router = useRouter();
@@ -175,7 +167,7 @@ const updatingRows = reactive({});
 const activeFilter = computed(() => route.query.filter || null);
 const activeFilterLabel = computed(() => {
    switch(activeFilter.value) {
-      case 'low-stock': return 'Stock Bajo (necesita reposición)';
+      case 'low-stock': return 'Stock bajo o sin stock (necesita reposición)';
       case 'featured': return 'Destacados en Vidriera';
       case 'promo': return 'Ofertas y Promociones';
       default: return 'Filtro personalizado';
@@ -186,8 +178,7 @@ const filteredProducts = computed(() => {
    if (!activeFilter.value) return products.value;
    return products.value.filter(p => {
       if (activeFilter.value === 'low-stock') {
-         const threshold = p.stock_minimo || 10;
-         return p.stock_actual >= 0 && p.stock_actual <= threshold;
+         return p.stock_status === 'bajo' || p.stock_status === 'sin_stock';
       }
       if (activeFilter.value === 'featured') return !!p.destacado;
       if (activeFilter.value === 'promo') return !!p.en_promocion;
@@ -236,19 +227,20 @@ const fetchProducts = async () => {
   }
 };
 
-const updateStock = async (product) => {
-   const val = product.stock_actual;
-   if (!Number.isInteger(val) || val < 0) return;
-   if (updatingRows[product.id]?.loading) return;
+const updateStock = async (product, status) => {
+   if (product.stock_status === status || updatingRows[product.id]?.loading) return;
 
+   const previous = product.stock_status;
+   product.stock_status = status;
    updatingRows[product.id] = { loading: true, success: false };
 
    try {
-      await api.put(`/products/${product.id}`, { stock_actual: val });
+      await api.put(`/products/${product.id}`, { stock_status: status });
       updatingRows[product.id].loading = false;
       updatingRows[product.id].success = true;
       setTimeout(() => { if (updatingRows[product.id]) updatingRows[product.id].success = false; }, 3000);
    } catch (error) {
+      product.stock_status = previous;
       updatingRows[product.id].loading = false;
       showFeedback('error', 'Error al actualizar stock');
    }

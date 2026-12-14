@@ -42,7 +42,7 @@ import { useCartStore } from '../stores/cart';
 const authStore = useAuthStore();
 const cartStore = useCartStore();
 const isCartOpen = ref(false);
-const settings = reactive({ business_name: 'Almacen Montt', whatsapp_number: '', pickup_details: '', show_exact_stock: false });
+const settings = reactive({ business_name: 'Almacen Montt', whatsapp_number: '', pickup_details: '' });
 provide('storeSettings', settings);
 const storeName = computed(() => settings.business_name.trim().split(/\s+/));
 
@@ -50,7 +50,6 @@ onMounted(async () => {
   try {
     const { data } = await api.get('/public/settings');
     settings.business_name = data.data?.business_name || settings.business_name;
-    settings.show_exact_stock = data.data?.show_exact_stock;
     settings.payment_methods = data.data?.payment_methods;
     settings.pickup_details = data.data?.pickup_details?.trim() ?? '';
     const phone = String(data.data?.whatsapp_number ?? '').replace(/\D/g, '');

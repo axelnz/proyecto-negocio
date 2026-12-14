@@ -44,9 +44,9 @@
         >
           <img v-if="product.images?.[0]?.url" :src="product.images[0].url" alt="" loading="lazy" decoding="async" class="h-full min-h-0 w-full object-contain" />
           <PhotoIcon v-else class="h-8 w-8 text-gray-400" aria-hidden="true" />
-          <span v-if="product.stock_actual <= 0 || product.custom_label || product.en_promocion"
+          <span v-if="!isAvailable(product) || product.custom_label || product.en_promocion"
             class="absolute left-2 top-2 max-w-[calc(100%-1rem)] truncate rounded-lg bg-white px-1.5 py-1 text-xs font-semibold text-gray-800">
-            {{ product.stock_actual <= 0 ? 'Agotado' : product.custom_label || 'Oferta' }}
+            {{ !isAvailable(product) ? 'Agotado' : product.custom_label || 'Oferta' }}
           </span>
         </router-link>
 
@@ -54,17 +54,18 @@
           <h2 class="text-sm font-black italic leading-snug sm:text-lg">
             <router-link :to="{ name: 'product-detail', params: { id: product.id } }" class="break-words hover:underline">{{ product.name }}</router-link>
           </h2>
+          <p v-if="isLowStock(product)" class="text-xs font-semibold text-orange-700">Últimas unidades</p>
           <p class="mt-auto text-base font-black tracking-tight tabular-nums sm:text-xl">${{ Number(product.price).toLocaleString('es-AR') }}</p>
 
           <button
-            v-if="product.stock_actual > 0"
+            v-if="isAvailable(product)"
             type="button"
-            :disabled="cartStore.getItemQuantity(product.id) >= product.stock_actual"
+            :disabled="cartStore.getItemQuantity(product.id) >= cartLimit(product)"
             :aria-label="`Agregar ${product.name}`"
             class="flex min-h-11 w-full items-center justify-center gap-1 rounded-xl bg-primary-600 px-1.5 text-sm font-semibold text-white hover:bg-primary-700 disabled:bg-primary-50 disabled:text-primary-600"
             @click="cartStore.addItem(product)"
           >
-            <PlusIcon v-if="cartStore.getItemQuantity(product.id) < product.stock_actual" class="h-4 w-4" aria-hidden="true" />
+            <PlusIcon v-if="cartStore.getItemQuantity(product.id) < cartLimit(product)" class="h-4 w-4" aria-hidden="true" />
             {{ cartStore.getItemQuantity(product.id) ? `${cartStore.getItemQuantity(product.id)} en carrito` : 'Agregar' }}
           </button>
           <a v-else-if="settings.whatsapp_number" :href="consultationLink(product)" target="_blank" rel="noopener noreferrer" class="flex min-h-11 items-center justify-center rounded-lg border border-gray-300 px-2 text-sm font-semibold text-primary-600 hover:bg-gray-100">Consultar</a>
@@ -82,6 +83,7 @@ import { MagnifyingGlassIcon, PhotoIcon, PlusIcon } from '@heroicons/vue/24/outl
 import api from '../../services/api';
 import { demoUrl, isDemo } from '../../services/demoMode';
 import { useCartStore } from '../../stores/cart';
+import { cartLimit, isAvailable, isLowStock } from '../../services/stock';
 
 const products = ref([]);
 const categories = ref([]);
@@ -101,7 +103,7 @@ const visibleProducts = computed(() => {
     .filter(product => product.name.toLocaleLowerCase('es-AR').includes(query) &&
       (selectedCategory.value === null || product.category_id === selectedCategory.value ||
         (categoryName && product.category_name === categoryName)))
-    .sort((first, second) => Number(second.stock_actual > 0) - Number(first.stock_actual > 0) ||
+    .sort((first, second) => Number(isAvailable(second)) - Number(isAvailable(first)) ||
       Number(Boolean(second.destacado)) - Number(Boolean(first.destacado)));
 });
 

@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia';
 import { storageKey } from '../services/demoMode';
+import { cartLimit } from '../services/stock';
 
 const cartKey = storageKey('cart_items');
 
@@ -27,7 +28,7 @@ export const useCartStore = defineStore('cart', {
 
   actions: {
     addItem(product) {
-      const availableStock = Number(product.stock_actual);
+      const availableStock = cartLimit(product);
       if (!(availableStock > 0)) return;
 
       const item = this.items.find(item => item.id === product.id);
@@ -55,7 +56,7 @@ export const useCartStore = defineStore('cart', {
         if (product) {
           item.price = product.price;
           item.name = product.name;
-          item.availableStock = Number(product.stock_actual);
+          item.availableStock = cartLimit(product);
         } else if (completeCatalog) {
           item.availableStock = 0;
         }

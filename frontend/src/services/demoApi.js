@@ -1,11 +1,11 @@
 import { AxiosError } from 'axios';
+import { isAvailable, MAX_PER_PRODUCT, STOCK_STATUSES } from './stock';
 
-const databaseKey = 'almacen-mont.demo.db.v1';
+const databaseKey = 'almacen-mont.demo.db.v2';
 const shopSettings = {
   business_name: 'Almacen Montt',
   whatsapp_number: '',
   pickup_details: '',
-  show_exact_stock: true,
   show_out_of_stock: true
 };
 
@@ -16,12 +16,12 @@ function seed() {
     { id: 3, name: 'Bebidas', active: true }
   ];
   const products = [
-    { id: 1, name: 'Yerba mate 500 g', category_id: 1, price: 4600, stock_actual: 8, destacado: true },
-    { id: 2, name: 'Arroz largo fino 1 kg', category_id: 1, price: 2800, stock_actual: 10 },
-    { id: 3, name: 'Fideos tirabuzón 500 g', category_id: 1, price: 1750, stock_actual: 12 },
-    { id: 4, name: 'Galletitas de chocolate 150 g', category_id: 2, price: 2100, stock_actual: 1, en_promocion: true },
-    { id: 5, name: 'Jugo de naranja 1 L', category_id: 3, price: 3200, stock_actual: 6 }
-  ].map(product => ({ activo: true, visible_en_web: true, stock_minimo: 2, ...product }));
+    { id: 1, name: 'Yerba mate 500 g', category_id: 1, price: 4600, stock_status: 'normal', destacado: true },
+    { id: 2, name: 'Arroz largo fino 1 kg', category_id: 1, price: 2800, stock_status: 'normal' },
+    { id: 3, name: 'Fideos tirabuzón 500 g', category_id: 1, price: 1750, stock_status: 'normal' },
+    { id: 4, name: 'Galletitas de chocolate 150 g', category_id: 2, price: 2100, stock_status: 'bajo', en_promocion: true },
+    { id: 5, name: 'Jugo de naranja 1 L', category_id: 3, price: 3200, stock_status: 'sin_stock' }
+  ].map(product => ({ activo: true, visible_en_web: true, ...product }));
   return { products, categories, brands: [], suppliers: [], orders: [], nextOrderId: 1001, settings: { ...shopSettings } };
 }
 
@@ -82,12 +82,10 @@ function upsertProduct(database, id, values) {
     id: previous.id,
     name: String(values.name ?? previous.name ?? '').trim(),
     price: Number(values.price ?? previous.price),
-    stock_actual: Number(values.stock_actual ?? previous.stock_actual),
-    stock_minimo: Number(values.stock_minimo ?? previous.stock_minimo ?? 0)
+    stock_status: values.stock_status ?? previous.stock_status ?? 'normal'
   };
   if (!product.name || !Number.isFinite(product.price) || product.price < 0 ||
-    !Number.isInteger(product.stock_actual) || product.stock_actual < 0 ||
-    !Number.isInteger(product.stock_minimo) || product.stock_minimo < 0) {
+    !STOCK_STATUSES.some(status => status.value === product.stock_status)) {
     throw new DemoError('Revisá el nombre, el precio y el stock.');
   }
 
@@ -107,7 +105,7 @@ function createOrder(database, values) {
   const quantities = new Map();
   for (const item of values.items) {
     const id = Number(item.id);
-    if (!Number.isInteger(id) || !Number.isSafeInteger(item.quantity) || item.quantity < 1) {
+    if (!Number.isInteger(id) || !Number.isSafeInteger(item.quantity) || item.quantity < 1 || item.quantity > MAX_PER_PRODUCT) {
       throw new DemoError('Revisá las cantidades del carrito.');
     }
     quantities.set(id, (quantities.get(id) ?? 0) + item.quantity);
@@ -115,8 +113,8 @@ function createOrder(database, values) {
 
   const items = Array.from(quantities, ([id, quantity]) => {
     const product = findEntry(database.products, id);
-    if (!publicProduct(product) || product.stock_actual < quantity) {
-      throw new DemoError(`Revisá el stock de ${product.name}.`, 409);
+    if (!publicProduct(product) || !isAvailable(product) || quantity > MAX_PER_PRODUCT) {
+      throw new DemoError(`${product.name} está agotado.`, 409);
     }
     return { id, quantity, name: product.name, price: product.price };
   });
@@ -142,21 +140,10 @@ function updateOrder(database, id, action) {
   const order = findEntry(database.orders, id);
 
   if (action === 'confirm' && order.status === 'pending') {
-    const products = order.items.map(item => {
-      const product = findEntry(database.products, item.id);
-      if (!product.activo || product.stock_actual < item.quantity) {
-        throw new DemoError(`No hay stock suficiente de ${product.name} para confirmar.`, 409);
-      }
-      return { product, quantity: item.quantity };
-    });
-    for (const { product, quantity } of products) product.stock_actual -= quantity;
     order.status = 'confirmed';
   } else if (action === 'ready' && order.status === 'confirmed') {
     order.status = 'ready';
   } else if (action === 'cancel' && ['pending', 'confirmed', 'ready'].includes(order.status)) {
-    if (order.status !== 'pending') {
-      for (const item of order.items) findEntry(database.products, item.id).stock_actual += item.quantity;
-    }
     order.status = 'cancelled';
   } else if (action === 'deliver' && order.status === 'ready') {
     order.status = 'delivered';
@@ -178,7 +165,7 @@ function list(database, path) {
   if (path === '/dashboard/stats') {
     return {
       totalCategories: database.categories.filter(category => category.active).length,
-      lowStockProducts: database.products.filter(product => product.stock_actual <= product.stock_minimo).length,
+      lowStockProducts: database.products.filter(product => product.activo && product.stock_status !== 'normal').length,
       featuredProducts: database.products.filter(product => product.destacado).length,
       promotionProducts: database.products.filter(product => product.en_promocion).length
     };

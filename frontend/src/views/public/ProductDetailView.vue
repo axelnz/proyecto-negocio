@@ -17,18 +17,18 @@
           <p v-if="product.brand_name || product.category_name" class="text-sm font-medium text-gray-600">{{ [product.category_name, product.brand_name].filter(Boolean).join(' · ') }}</p>
           <h1 class="break-words text-3xl font-black italic tracking-tighter sm:text-5xl">{{ product.name }}</h1>
           <p class="text-2xl font-bold tabular-nums">${{ Number(product.price).toLocaleString('es-AR') }}</p>
-          <p v-if="product.stock_actual <= 0" class="text-sm font-semibold text-gray-600">Agotado</p>
-          <p v-else-if="String(settings.show_exact_stock) === 'true'" class="text-sm text-gray-600">Disponibles: {{ product.stock_actual }}</p>
+          <p v-if="!isAvailable(product)" class="text-sm font-semibold text-gray-600">Agotado</p>
+          <p v-else-if="isLowStock(product)" class="text-sm font-semibold text-orange-700">Últimas unidades</p>
           <p v-if="product.custom_label || product.en_promocion" class="inline-block rounded-md bg-primary-100 px-2 py-1 text-xs font-semibold text-primary-600">{{ product.custom_label || 'Oferta' }}</p>
         </div>
 
-        <button v-if="product.stock_actual > 0"
+        <button v-if="isAvailable(product)"
           type="button"
-          :disabled="cartStore.getItemQuantity(product.id) >= product.stock_actual"
+          :disabled="cartStore.getItemQuantity(product.id) >= cartLimit(product)"
           class="min-h-12 w-full rounded-2xl bg-primary-600 px-4 text-base font-semibold text-white hover:bg-primary-700 disabled:bg-primary-50 disabled:text-primary-600"
           @click="cartStore.addItem(product)"
         >
-          {{ cartStore.getItemQuantity(product.id) >= product.stock_actual ? `${cartStore.getItemQuantity(product.id)} en carrito` : 'Agregar al carrito' }}
+          {{ cartStore.getItemQuantity(product.id) >= cartLimit(product) ? `${cartStore.getItemQuantity(product.id)} en carrito` : 'Agregar al carrito' }}
         </button>
         <a v-else-if="settings.whatsapp_number" :href="consultationLink" target="_blank" rel="noopener noreferrer" class="flex min-h-12 items-center justify-center rounded-xl border border-gray-300 px-4 font-semibold text-primary-600 hover:bg-gray-100">Consultar por WhatsApp</a>
         <p v-if="product.full_description || product.short_description" class="whitespace-pre-line break-words text-base leading-relaxed text-gray-700">{{ product.full_description || product.short_description }}</p>
@@ -45,6 +45,7 @@ import { useRoute } from 'vue-router';
 import { ArrowLeftIcon, PhotoIcon } from '@heroicons/vue/24/outline';
 import api from '../../services/api';
 import { useCartStore } from '../../stores/cart';
+import { cartLimit, isAvailable, isLowStock } from '../../services/stock';
 
 const route = useRoute();
 const settings = inject('storeSettings');

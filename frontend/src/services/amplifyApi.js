@@ -14,7 +14,7 @@ const resources = {
   suppliers: ['name', 'contact_name', 'phone', 'email', 'active'],
   products: [
     'name', 'category_id', 'brand_id', 'supplier_id', 'short_description', 'full_description',
-    'price', 'stock_actual', 'stock_minimo', 'visible_en_web', 'destacado', 'en_promocion',
+    'price', 'stock_status', 'visible_en_web', 'destacado', 'en_promocion',
     'custom_label', 'activo', 'photo'
   ]
 };
@@ -104,7 +104,7 @@ async function request(backend, method, path, body) {
     const table = backend.from('mont_settings');
     if (method === 'get') return dataFrom(table.select('*').eq('id', 1).single());
     if (method === 'put') {
-      const values = fields(body, ['business_name', 'whatsapp_number', 'pickup_details', 'payment_methods', 'show_exact_stock', 'show_out_of_stock']);
+      const values = fields(body, ['business_name', 'whatsapp_number', 'pickup_details', 'payment_methods', 'show_out_of_stock']);
       return dataFrom(table.update(values).eq('id', 1).select().single());
     }
   }

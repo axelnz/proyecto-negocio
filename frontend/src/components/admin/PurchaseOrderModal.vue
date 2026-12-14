@@ -32,7 +32,7 @@
              <div v-for="item in group.items" :key="item.id" class="p-3 flex items-center justify-between">
                 <div class="flex-grow pr-4">
                    <p class="font-bold text-gray-800 leading-tight">{{ item.name }}</p>
-                   <p class="text-[10px] text-gray-400 uppercase font-black tracking-widest mt-1">Actual: {{ item.stock_actual }} | Mín: {{ item.stock_minimo || 0 }}</p>
+                   <p class="text-[10px] text-gray-400 uppercase font-black tracking-widest mt-1">{{ stockLabel(item) }}</p>
                 </div>
                 <!-- Input Cantidad Editable -->
                 <div class="flex items-center gap-3">
@@ -75,6 +75,9 @@
 
 <script setup>
 import { computed, watch, ref } from 'vue';
+import { STOCK_STATUSES } from '../../services/stock';
+
+const stockLabel = item => STOCK_STATUSES.find(status => status.value === item.stock_status)?.label ?? '';
 
 const props = defineProps({
   isOpen: Boolean,
@@ -89,11 +92,8 @@ const localItems = ref([]);
 watch(() => props.isOpen, (newVal) => {
   if (newVal) {
     localItems.value = props.selectedProducts.map(p => {
-       const min = p.stock_minimo || 0;
-       const actual = p.stock_actual || 0;
-       // Fallback de 10 si no hay stock mínimo o si el sugerido da <= 0 por alguna razón
-       let suggested = min - actual;
-       if (suggested <= 0 || min === 0) suggested = 10;
+       // Sin cantidades de stock no hay sugerido: arranca en 10 y se ajusta a mano
+       const suggested = 10;
 
        return {
           ...p,
