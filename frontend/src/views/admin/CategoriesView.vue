@@ -18,15 +18,27 @@
       <table v-else class="w-full text-left border-collapse">
         <thead class="bg-gray-50 text-gray-500 border-b border-gray-200">
           <tr>
-            <th class="p-4 font-semibold text-sm">Nombre</th>
+            <th class="p-4 font-semibold text-sm">Nombre <span class="font-normal text-gray-400">· en este orden se ven en la tienda</span></th>
             <th class="p-4 font-semibold text-sm">Estado</th>
             <th class="p-4 font-semibold text-sm text-right">Acciones</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-gray-100">
-          <tr v-for="cat in categories" :key="cat.id" class="hover:bg-gray-50 transition">
+          <tr v-for="(cat, position) in categories" :key="cat.id" class="hover:bg-gray-50 transition">
             <td class="p-4">
-              <div class="font-medium text-gray-900">{{ cat.name }}</div>
+              <div class="flex items-center gap-2">
+                <div class="flex flex-col">
+                  <button type="button" :disabled="position === 0 || moving" :aria-label="`Subir ${cat.name}`"
+                    class="grid h-8 w-9 place-items-center rounded-md text-gray-500 hover:bg-gray-100 disabled:opacity-25" @click="move(cat, -1)">
+                    <ChevronUpIcon class="h-4 w-4" aria-hidden="true" />
+                  </button>
+                  <button type="button" :disabled="position === categories.length - 1 || moving" :aria-label="`Bajar ${cat.name}`"
+                    class="grid h-8 w-9 place-items-center rounded-md text-gray-500 hover:bg-gray-100 disabled:opacity-25" @click="move(cat, 1)">
+                    <ChevronDownIcon class="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </div>
+                <div class="font-medium text-gray-900">{{ cat.name }}</div>
+              </div>
               <div class="text-xs text-gray-400 mt-1">{{ cat.slug }}</div>
             </td>
             <td class="p-4">
@@ -83,7 +95,27 @@
 
 <script setup>
 import { ref, onMounted, reactive } from 'vue';
+import { ChevronDownIcon, ChevronUpIcon } from '@heroicons/vue/24/outline';
 import api from '../../services/api';
+
+// Ordenar: se mueve en pantalla al instante y se guarda; si falla, se vuelve a cargar.
+const moving = ref(false);
+async function move(category, delta) {
+  const list = categories.value;
+  const from = list.indexOf(category);
+  const to = from + delta;
+  if (to < 0 || to >= list.length) return;
+  [list[from], list[to]] = [list[to], list[from]];
+  moving.value = true;
+  try {
+    await api.patch(`/categories/${category.id}/move`, { delta });
+  } catch (error) {
+    showFeedback('error', 'No se pudo cambiar el orden.');
+    fetchCategories();
+  } finally {
+    moving.value = false;
+  }
+}
 
 const categories = ref([]);
 const isLoading = ref(true);

@@ -56,7 +56,8 @@ async function requestResource(backend, method, resource, id, toggle, body) {
       const result = await dataFrom(query.eq('id', id).single());
       return products ? mapProduct(result) : result;
     }
-    const result = await dataFrom(query.order('name'));
+    const ordered = resource === 'categories' ? query.order('sort_order').order('name') : query.order('name');
+    const result = await dataFrom(ordered);
     return products ? result.map(mapProduct) : result;
   }
 
@@ -107,6 +108,11 @@ async function request(backend, method, path, body) {
       const values = fields(body, ['business_name', 'whatsapp_number', 'pickup_details', 'payment_methods', 'show_out_of_stock', 'opening_hours']);
       return dataFrom(table.update(values).eq('id', 1).select().single());
     }
+  }
+
+  const moveCategory = path.match(/^\/categories\/(\d+)\/move$/)?.[1];
+  if (method === 'patch' && moveCategory) {
+    return dataFrom(backend.rpc('mont_move_category', { p_id: Number(moveCategory), p_delta: body.delta > 0 ? 1 : -1 }));
   }
 
   const [, resource, id, toggle] = path.match(/^\/(categories|brands|suppliers|products)(?:\/(\d+)(\/toggle)?)?$/) ?? [];

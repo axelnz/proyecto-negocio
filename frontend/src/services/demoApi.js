@@ -199,6 +199,14 @@ function write(database, method, path, body) {
   if (method === 'put' && productId) return upsertProduct(database, productId, body);
   const orderId = path.match(/^\/orders\/(\d+)$/)?.[1];
   if (method === 'patch' && orderId) return updateOrder(database, orderId, body.action);
+  const moveId = Number(path.match(/^\/categories\/(\d+)\/move$/)?.[1]);
+  if (method === 'patch' && moveId) {
+    const list = database.categories;
+    const from = list.findIndex(category => category.id === moveId);
+    const to = from + (body.delta > 0 ? 1 : -1);
+    if (from >= 0 && to >= 0 && to < list.length) [list[from], list[to]] = [list[to], list[from]];
+    return list;
+  }
 
   const collection = path.slice(1);
   if (method === 'post' && ['categories', 'brands', 'suppliers'].includes(collection)) {
