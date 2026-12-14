@@ -44,7 +44,7 @@ import ActiveOrderBanner from '../components/public/ActiveOrderBanner.vue';
 const authStore = useAuthStore();
 const cartStore = useCartStore();
 const isCartOpen = ref(false);
-const settings = reactive({ business_name: 'Almacen Montt', whatsapp_number: '', pickup_details: '', opening_hours: null });
+const settings = reactive({ business_name: 'Almacen Montt', whatsapp_number: '', pickup_details: '', opening_hours: null, order_tracking: false });
 provide('storeSettings', settings);
 const storeName = computed(() => settings.business_name.trim().split(/\s+/));
 
@@ -54,6 +54,7 @@ onMounted(async () => {
     settings.business_name = data.data?.business_name || settings.business_name;
     settings.payment_methods = data.data?.payment_methods;
     settings.opening_hours = data.data?.opening_hours ?? null;
+    settings.order_tracking = Boolean(data.data?.order_tracking);
     settings.pickup_details = data.data?.pickup_details?.trim() ?? '';
     const phone = String(data.data?.whatsapp_number ?? '').replace(/\D/g, '');
     if (/^[1-9]\d{7,14}$/.test(phone) && phone !== '5491100000000') settings.whatsapp_number = phone;

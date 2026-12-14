@@ -7,6 +7,7 @@ const shopSettings = {
   business_name: 'Almacen Montt',
   whatsapp_number: '',
   opening_hours: DEFAULT_HOURS,
+  order_tracking: false,
   pickup_details: '',
   show_out_of_stock: true
 };
@@ -197,8 +198,8 @@ function list(database, path) {
 
 function write(database, method, path, body) {
   if (method === 'put' && path === '/settings') {
-    const { business_name, whatsapp_number, pickup_details, payment_methods, opening_hours } = body;
-    database.settings = { ...database.settings, business_name, whatsapp_number, pickup_details, payment_methods, opening_hours: opening_hours ?? database.settings.opening_hours };
+    const { business_name, whatsapp_number, pickup_details, payment_methods, opening_hours, order_tracking } = body;
+    database.settings = { ...database.settings, business_name, whatsapp_number, pickup_details, payment_methods, opening_hours: opening_hours ?? database.settings.opening_hours, order_tracking: Boolean(order_tracking) };
     return database.settings;
   }
   if (method === 'post' && path === '/public/orders') return createOrder(database, body);

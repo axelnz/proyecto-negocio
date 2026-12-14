@@ -112,7 +112,7 @@ async function request(backend, method, path, body) {
     const table = backend.from('mont_settings');
     if (method === 'get') return dataFrom(table.select('*').eq('id', 1).single());
     if (method === 'put') {
-      const values = fields(body, ['business_name', 'whatsapp_number', 'pickup_details', 'payment_methods', 'show_out_of_stock', 'opening_hours']);
+      const values = fields(body, ['business_name', 'whatsapp_number', 'pickup_details', 'payment_methods', 'show_out_of_stock', 'opening_hours', 'order_tracking']);
       return dataFrom(table.update(values).eq('id', 1).select().single());
     }
   }

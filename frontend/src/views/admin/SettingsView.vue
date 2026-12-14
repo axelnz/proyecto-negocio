@@ -60,6 +60,17 @@
         </label>
       </SettingsSection>
 
+      <SettingsSection v-if="savesOrders" title="Pedidos" :icon="ShoppingBagIcon"
+        :summary="form.order_tracking ? 'Seguimiento del pedido activado' : 'Seguimiento del pedido apagado'">
+        <label class="flex cursor-pointer items-start gap-3 text-sm">
+          <input v-model="form.order_tracking" type="checkbox" class="mt-0.5 h-5 w-5 accent-primary-600" />
+          <span>
+            <span class="block font-semibold text-gray-800">Página de seguimiento del pedido</span>
+            <span class="block text-gray-600">Al hacer el pedido, el cliente ve una página que se actualiza sola: en preparación, listo para retirar y entregado. Apagada, solo ve el número de pedido.</span>
+          </span>
+        </label>
+      </SettingsSection>
+
       <SettingsSection title="Formas de pago" :icon="BanknotesIcon" :summary="paymentSummary">
         <p class="text-sm text-gray-600">Las que ve el cliente al hacer el pedido.</p>
         <div class="grid gap-2 sm:grid-cols-2">
@@ -96,7 +107,7 @@
 
 <script setup>
 import { computed, onMounted, ref } from 'vue';
-import { BanknotesIcon, BuildingStorefrontIcon, ClockIcon, Squares2X2Icon, TrashIcon } from '@heroicons/vue/24/outline';
+import { BanknotesIcon, BuildingStorefrontIcon, ClockIcon, ShoppingBagIcon, Squares2X2Icon, TrashIcon } from '@heroicons/vue/24/outline';
 import api from '../../services/api';
 import { savesOrders } from '../../services/amplifyMode';
 import { DAY_NAMES, DEFAULT_HOURS, describeHours } from '../../services/pickup';
@@ -110,6 +121,7 @@ const form = ref({
    pickup_details: '',
    payment_methods: 'transferencia,efectivo',
    show_out_of_stock: true,
+   order_tracking: false,
    opening_hours: structuredClone(DEFAULT_HOURS)
 });
 

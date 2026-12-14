@@ -17,7 +17,15 @@
         </button>
       </header>
 
-      <div v-if="cartStore.items.length" class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 sm:px-6">
+      <div v-if="savedOrder" role="status" class="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-5 sm:px-6">
+        <h3 class="text-lg font-bold">{{ isDemo ? 'Pedido de prueba' : 'Pedido' }} #{{ savedOrder.id }}</h3>
+        <p class="text-sm text-gray-700">Pendiente de confirmación. Guardá el número de pedido.</p>
+        <p v-if="savedOrder.pickup_at" class="rounded-xl bg-green-50 px-3 py-2 text-base font-semibold text-green-900">Te esperamos {{ formatPickup(savedOrder.pickup_at) }} hs.</p>
+        <p v-if="pickupDetails" class="whitespace-pre-line break-words text-sm text-gray-700">{{ pickupDetails }}</p>
+        <button type="button" class="min-h-11 w-full rounded-xl bg-primary-600 px-3 text-sm font-semibold text-white hover:bg-primary-700" @click="cartDialog.close()">Seguir comprando</button>
+      </div>
+
+      <div v-else-if="cartStore.items.length" class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 sm:px-6">
         <ul class="divide-y divide-gray-200">
           <li v-for="item in cartStore.items" :key="item.id" class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-3">
             <div class="min-w-0 flex-1 basis-28">
@@ -80,7 +88,7 @@
         </div>
       </div>
 
-      <div v-if="cartStore.items.length" class="shrink-0 space-y-2 border-t border-gray-200 bg-white px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6">
+      <div v-if="!savedOrder && cartStore.items.length" class="shrink-0 space-y-2 border-t border-gray-200 bg-white px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6">
         <div class="flex flex-wrap items-baseline justify-between gap-x-2">
           <span class="text-sm font-medium">Total</span>
           <span class="text-2xl font-black tracking-tighter tabular-nums">${{ cartStore.totalAmount.toLocaleString('es-AR') }}</span>
@@ -111,6 +119,7 @@ import { MinusIcon, PlusIcon, XMarkIcon } from '@heroicons/vue/24/outline';
 import PickupPicker from './PickupPicker.vue';
 import { useRouter } from 'vue-router';
 import { rememberOrder } from '../../services/trackedOrders';
+import { formatPickup } from '../../services/pickup';
 import { useCartStore } from '../../stores/cart';
 import api from '../../services/api';
 import { isDemo } from '../../services/demoMode';
@@ -125,6 +134,7 @@ const cartDialog = ref(null);
 const paymentMethod = ref('');
 const customer = ref('');
 const pickupAt = ref(null);
+const savedOrder = ref(null);
 const orderError = ref('');
 const isSubmitting = ref(false);
 let lastRequest;
@@ -173,9 +183,13 @@ async function checkout() {
     rememberOrder(token, data.data.id);
     lastRequest = undefined;
     cartStore.clearCart();
-    // El cliente pasa a la página de su pedido, que se actualiza sola cuando la tienda lo marca listo.
-    cartDialog.value.close();
-    router.push({ name: 'order-tracking', params: { token } });
+    if (settings.order_tracking) {
+      // El cliente pasa a la página de su pedido, que se actualiza sola cuando la tienda lo marca listo.
+      cartDialog.value.close();
+      router.push({ name: 'order-tracking', params: { token } });
+    } else {
+      savedOrder.value = { ...data.data, pickup_at: data.data.pickup_at ?? payload.pickup_at };
+    }
     customer.value = '';
     paymentMethod.value = '';
   } catch (error) {
@@ -193,6 +207,7 @@ watch(() => props.isOpen, isOpen => {
   if (isOpen && !cartDialog.value.open) cartDialog.value.showModal();
   if (!isOpen && cartDialog.value.open) cartDialog.value.close();
   if (!isOpen) {
+    savedOrder.value = null;
     orderError.value = '';
   }
 }, { flush: 'post' });
