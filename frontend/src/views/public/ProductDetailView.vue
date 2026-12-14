@@ -22,14 +22,7 @@
           <p v-if="product.custom_label || product.en_promocion" class="inline-block rounded-md bg-primary-100 px-2 py-1 text-xs font-semibold text-primary-600">{{ product.custom_label || 'Oferta' }}</p>
         </div>
 
-        <button v-if="isAvailable(product)"
-          type="button"
-          :disabled="cartStore.getItemQuantity(product.id) >= cartLimit(product)"
-          class="min-h-12 w-full rounded-2xl bg-primary-600 px-4 text-base font-semibold text-white hover:bg-primary-700 disabled:bg-primary-50 disabled:text-primary-600"
-          @click="cartStore.addItem(product)"
-        >
-          {{ cartStore.getItemQuantity(product.id) >= cartLimit(product) ? `${cartStore.getItemQuantity(product.id)} en carrito` : 'Agregar al carrito' }}
-        </button>
+        <CartStepper v-if="isAvailable(product)" :product="product" large />
         <a v-else-if="settings.whatsapp_number" :href="consultationLink" target="_blank" rel="noopener noreferrer" class="flex min-h-12 items-center justify-center rounded-xl border border-gray-300 px-4 font-semibold text-primary-600 hover:bg-gray-100">Consultar por WhatsApp</a>
         <p v-if="product.full_description || product.short_description" class="whitespace-pre-line break-words text-base leading-relaxed text-gray-700">{{ product.full_description || product.short_description }}</p>
       </div>
@@ -45,7 +38,8 @@ import { useRoute } from 'vue-router';
 import { ArrowLeftIcon, PhotoIcon } from '@heroicons/vue/24/outline';
 import api from '../../services/api';
 import { useCartStore } from '../../stores/cart';
-import { cartLimit, isAvailable, isLowStock } from '../../services/stock';
+import { isAvailable, isLowStock } from '../../services/stock';
+import CartStepper from '../../components/public/CartStepper.vue';
 
 const route = useRoute();
 const settings = inject('storeSettings');

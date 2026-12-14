@@ -57,17 +57,7 @@
           <p v-if="isLowStock(product)" class="text-xs font-semibold text-orange-700">Últimas unidades</p>
           <p class="mt-auto text-base font-black tracking-tight tabular-nums sm:text-xl">${{ Number(product.price).toLocaleString('es-AR') }}</p>
 
-          <button
-            v-if="isAvailable(product)"
-            type="button"
-            :disabled="cartStore.getItemQuantity(product.id) >= cartLimit(product)"
-            :aria-label="`Agregar ${product.name}`"
-            class="flex min-h-11 w-full items-center justify-center gap-1 rounded-xl bg-primary-600 px-1.5 text-sm font-semibold text-white hover:bg-primary-700 disabled:bg-primary-50 disabled:text-primary-600"
-            @click="cartStore.addItem(product)"
-          >
-            <PlusIcon v-if="cartStore.getItemQuantity(product.id) < cartLimit(product)" class="h-4 w-4" aria-hidden="true" />
-            {{ cartStore.getItemQuantity(product.id) ? `${cartStore.getItemQuantity(product.id)} en carrito` : 'Agregar' }}
-          </button>
+          <CartStepper v-if="isAvailable(product)" :product="product" />
           <a v-else-if="settings.whatsapp_number" :href="consultationLink(product)" target="_blank" rel="noopener noreferrer" class="flex min-h-11 items-center justify-center rounded-lg border border-gray-300 px-2 text-sm font-semibold text-primary-600 hover:bg-gray-100">Consultar</a>
         </div>
       </article>
@@ -79,11 +69,12 @@
 
 <script setup>
 import { computed, inject, onMounted, ref, watchEffect } from 'vue';
-import { MagnifyingGlassIcon, PhotoIcon, PlusIcon } from '@heroicons/vue/24/outline';
+import { MagnifyingGlassIcon, PhotoIcon } from '@heroicons/vue/24/outline';
+import CartStepper from '../../components/public/CartStepper.vue';
 import api from '../../services/api';
 import { demoUrl, isDemo } from '../../services/demoMode';
 import { useCartStore } from '../../stores/cart';
-import { cartLimit, isAvailable, isLowStock } from '../../services/stock';
+import { isAvailable, isLowStock } from '../../services/stock';
 
 const products = ref([]);
 const categories = ref([]);
