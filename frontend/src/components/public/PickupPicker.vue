@@ -17,12 +17,9 @@
             <MinusIcon class="h-4 w-4" aria-hidden="true" />
           </button>
 
-          <input v-if="typing" ref="timeInput" type="time" step="900" :value="toInput(selected)" aria-label="Escribí la hora de retiro"
-            class="h-full w-[4.6rem] rounded-md border-0 bg-primary-50 px-1 text-center text-lg font-black tabular-nums text-gray-900 focus:outline-none focus:ring-2 focus:ring-primary-400"
-            @change="typed($event.target.value)" @blur="typing = false" @keydown.enter.prevent="typing = false" @keydown.esc="typing = false" />
-          <button v-else type="button" :aria-label="`${formatTime(selected)}. Tocá para escribir otra hora`"
+          <button type="button" :aria-label="`${formatTime(selected)}. Elegir otra hora`" :aria-expanded="picking"
             class="relative h-full w-[3.8rem] overflow-hidden rounded-md text-center text-lg font-black tabular-nums text-gray-900 hover:bg-primary-50"
-            @click="startTyping">
+            :class="{ 'bg-primary-50': picking }" @click="picking = !picking">
             <Transition :name="direction > 0 ? 'count-up' : 'count-down'" mode="out-in">
               <span :key="selected.getTime()" class="inline-block underline decoration-primary-300 decoration-dotted decoration-2 underline-offset-4">{{ formatTime(selected) }}</span>
             </Transition>
@@ -36,12 +33,44 @@
         </div>
       </div>
 
-      <!-- Hilo del día: turnos abiertos y dónde cae la hora elegida. Solo decorativo. -->
-      <div class="relative mt-3 h-1.5 rounded-full bg-gray-200" aria-hidden="true">
-        <span v-for="(segment, i) in daySegments" :key="i" class="absolute inset-y-0 rounded-full bg-primary-200"
-          :style="{ left: `${segment.left}%`, width: `${segment.width}%` }"></span>
-        <span class="marker absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-primary-600 shadow"
-          :style="{ left: `${markerLeft}%` }"></span>
+      <Transition name="reveal">
+        <div v-if="picking" class="mt-3 rounded-2xl border border-gray-200 bg-gray-50 p-3" @keydown.esc="picking = false">
+          <div v-if="pickerDays.length > 1" role="group" aria-label="Día" class="mb-3 inline-flex rounded-lg bg-white p-0.5 shadow-sm">
+            <button v-for="day in pickerDays" :key="day.offset" type="button" :aria-pressed="pickerDay === day.offset"
+              class="min-h-9 rounded-md px-3 text-sm font-semibold capitalize"
+              :class="pickerDay === day.offset ? 'bg-primary-600 text-white' : 'text-gray-600 hover:bg-gray-100'"
+              @click="pickerDay = day.offset; pickerHour = null">{{ day.label }}</button>
+          </div>
+          <p class="mb-1.5 text-xs font-semibold text-gray-600">Hora</p>
+          <div class="grid grid-cols-6 gap-1.5">
+            <button v-for="hour in pickerHours" :key="hour" type="button" :aria-pressed="activeHour === hour"
+              class="min-h-10 rounded-lg text-sm font-bold tabular-nums"
+              :class="activeHour === hour ? 'bg-primary-600 text-white' : 'bg-white text-gray-800 hover:bg-primary-50'"
+              @click="pickerHour = hour">{{ hour }}</button>
+          </div>
+          <p class="mb-1.5 mt-3 text-xs font-semibold text-gray-600">Minutos</p>
+          <div class="grid grid-cols-4 gap-1.5">
+            <button v-for="minute in [0, 15, 30, 45]" :key="minute" type="button" :disabled="!slotAt(activeHour, minute)"
+              :aria-pressed="isSelected(activeHour, minute)"
+              class="min-h-10 rounded-lg text-sm font-bold tabular-nums disabled:bg-transparent disabled:text-gray-300"
+              :class="isSelected(activeHour, minute) ? 'bg-primary-600 text-white' : 'bg-white text-gray-800 hover:bg-primary-50'"
+              @click="choose(activeHour, minute)">:{{ String(minute).padStart(2, '0') }}</button>
+          </div>
+        </div>
+      </Transition>
+
+      <!-- Hilo del día: se puede arrastrar el punto (o tocar la barra) para elegir la hora. -->
+      <div ref="track" role="slider" tabindex="0" aria-label="Hora de retiro en el día"
+        :aria-valuemin="0" :aria-valuemax="slots.length - 1" :aria-valuenow="index" :aria-valuetext="`${dayWord} ${formatTime(selected)}`"
+        class="relative mt-2 h-8 cursor-pointer touch-none rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+        @pointerdown="dragStart" @pointermove="dragMove" @pointerup="dragEnd" @pointercancel="dragEnd"
+        @keydown.right.prevent="step(1)" @keydown.left.prevent="step(-1)">
+        <div class="absolute inset-x-0 top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-gray-200">
+          <span v-for="(segment, i) in daySegments" :key="i" class="absolute inset-y-0 rounded-full bg-primary-200"
+            :style="{ left: `${segment.left}%`, width: `${segment.width}%` }"></span>
+        </div>
+        <span class="marker absolute top-1/2 h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-white bg-primary-600 shadow-md"
+          :class="{ dragging }" :style="{ left: `${markerLeft}%` }"></span>
       </div>
 
       <p class="mt-2 min-h-5 text-sm" :class="hint.warn ? 'text-amber-800' : 'text-gray-600'" aria-live="polite">
@@ -52,7 +81,7 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { MinusIcon, PlusIcon } from '@heroicons/vue/24/outline';
 import { formatTime, normalizeHours, slotDays } from '../../services/pickup';
 
@@ -92,7 +121,7 @@ const hint = computed(() => {
   if (notice.value) return { text: notice.value, warn: true };
   if (index.value === 0 && dayOffset(selected.value) > 0) return { text: 'Ahora estamos cerrados: elegí un horario para cuando abramos.', warn: true };
   const minutes = Math.round((selected.value - now.value) / 60000);
-  if (dayOffset(selected.value) > 0 || minutes > 240) return { text: 'Tocá la hora para escribirla.', warn: false };
+  if (dayOffset(selected.value) > 0 || minutes > 240) return { text: 'Tocá la hora o arrastrá el punto para cambiarla.', warn: false };
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;
   return { text: `≈ en ${hours ? `${hours} h${rest ? ` ${rest} min` : ''}` : `${minutes} min`}`, warn: false };
@@ -151,43 +180,79 @@ function tap(delta) {
   step(delta);
 }
 
-// Escribir la hora a mano: se busca el horario disponible más cercano de ese día.
-const typing = ref(false);
-const timeInput = ref(null);
-const toInput = date => `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+// Elegir la hora tocándola: día, hora y minutos, solo con horarios disponibles.
+const picking = ref(false);
+const pickerDay = ref(0);
+const pickerHour = ref(null);
+const pickerDays = computed(() => {
+  const seen = new Map();
+  for (const slot of slots.value) {
+    const offset = dayOffset(slot);
+    if (!seen.has(offset)) seen.set(offset, { offset, label: offset === 0 ? 'Hoy' : offset === 1 ? 'Mañana' : slot.toLocaleDateString('es-AR', { weekday: 'long' }) });
+  }
+  return [...seen.values()];
+});
+const daySlots = computed(() => slots.value.filter(slot => dayOffset(slot) === pickerDay.value));
+const pickerHours = computed(() => [...new Set(daySlots.value.map(slot => slot.getHours()))]);
+const activeHour = computed(() => pickerHour.value ?? (dayOffset(selected.value) === pickerDay.value ? selected.value.getHours() : pickerHours.value[0]));
+const slotAt = (hour, minute) => daySlots.value.find(slot => slot.getHours() === hour && slot.getMinutes() === minute);
+const isSelected = (hour, minute) => slotAt(hour, minute)?.getTime() === selected.value.getTime();
 
-async function startTyping() {
-  typing.value = true;
-  await nextTick();
-  timeInput.value?.focus();
-  try { timeInput.value?.showPicker?.(); } catch { /* algunos navegadores no lo permiten */ }
+watch(picking, open => {
+  if (!open) return;
+  pickerDay.value = dayOffset(selected.value);
+  pickerHour.value = null;
+});
+
+function choose(hour, minute) {
+  const slot = slotAt(hour, minute);
+  if (!slot) return;
+  const next = slots.value.findIndex(entry => entry.getTime() === slot.getTime());
+  direction.value = next >= index.value ? 1 : -1;
+  index.value = next;
+  notice.value = '';
+  picking.value = false;
 }
 
-function typed(value) {
-  typing.value = false;
-  notice.value = '';
-  const [hours, minutes] = value.split(':').map(Number);
-  if (!Number.isFinite(hours) || !Number.isFinite(minutes)) return;
-  const wanted = hours * 60 + minutes;
+// Arrastrar el punto del hilo: elige el horario disponible más cercano del día que se está viendo.
+const track = ref(null);
+const dragging = ref(false);
+function pickFromPointer(event) {
+  const box = track.value.getBoundingClientRect();
+  const ratio = Math.min(1, Math.max(0, (event.clientX - box.left) / box.width));
+  const minutes = dayRange.value.start + ratio * (dayRange.value.end - dayRange.value.start);
   const day = dayOffset(selected.value);
-  const sameDay = slots.value.map((slot, i) => ({ slot, i })).filter(entry => dayOffset(entry.slot) === day);
-  const later = sameDay.find(entry => minutesOf(entry.slot) >= wanted);
-  const chosen = later ?? sameDay.at(-1);
-  if (!chosen) return;
-
-  direction.value = chosen.i >= index.value ? 1 : -1;
-  index.value = chosen.i;
-  const got = minutesOf(chosen.slot);
-  if (!later) flash(`Ese día el último horario es ${formatTime(chosen.slot)}`);
-  else if (chosen === sameDay[0] && got - wanted >= 15) {
-    flash(chosen.i === 0 && day === 0 ? `Lo antes posible es ${formatTime(chosen.slot)}` : `Ese día abrimos a las ${formatTime(chosen.slot)}`);
+  let best = -1;
+  slots.value.forEach((slot, i) => {
+    if (dayOffset(slot) !== day) return;
+    if (best < 0 || Math.abs(minutesOf(slot) - minutes) < Math.abs(minutesOf(slots.value[best]) - minutes)) best = i;
+  });
+  if (best >= 0 && best !== index.value) {
+    direction.value = best > index.value ? 1 : -1;
+    index.value = best;
+    notice.value = '';
+    navigator.vibrate?.(4);
   }
-  else if (got - wanted >= 15) flash(`A esa hora está cerrado: te pusimos ${formatTime(chosen.slot)}`);
+}
+function dragStart(event) {
+  dragging.value = true;
+  track.value.setPointerCapture(event.pointerId);
+  pickFromPointer(event);
+}
+function dragMove(event) {
+  if (dragging.value) pickFromPointer(event);
+}
+function dragEnd() {
+  dragging.value = false;
 }
 </script>
 
 <style scoped>
-.marker { transition: left 220ms cubic-bezier(0.34, 1.3, 0.64, 1); }
+.marker { transition: left 220ms cubic-bezier(0.34, 1.3, 0.64, 1), transform 120ms ease; }
+.marker.dragging { transition: transform 120ms ease; transform: translate(-50%, -50%) scale(1.25); }
+
+.reveal-enter-active, .reveal-leave-active { transition: opacity 160ms ease, transform 160ms ease; }
+.reveal-enter-from, .reveal-leave-to { opacity: 0; transform: translateY(-4px); }
 
 .word-enter-active, .word-leave-active { transition: opacity 140ms ease, transform 140ms ease; }
 .word-enter-from { opacity: 0; transform: translateY(3px); }
@@ -199,7 +264,7 @@ function typed(value) {
 .count-up-leave-to, .count-down-enter-from { opacity: 0; transform: translateY(-60%); }
 
 @media (prefers-reduced-motion: reduce) {
-  .marker, .word-enter-active, .word-leave-active,
+  .marker, .marker.dragging, .reveal-enter-active, .reveal-leave-active, .word-enter-active, .word-leave-active,
   .count-up-enter-active, .count-up-leave-active,
   .count-down-enter-active, .count-down-leave-active { transition: none; }
 }
