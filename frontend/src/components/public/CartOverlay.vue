@@ -9,8 +9,8 @@
     <section class="flex max-h-[92dvh] min-h-0 flex-col sm:max-h-[90dvh]">
       <header class="flex shrink-0 items-center justify-between gap-3 border-b border-gray-50 bg-gray-50/20 px-5 py-4 sm:px-8 sm:py-8">
         <div>
-          <h2 id="cart-title" class="text-2xl font-black uppercase italic tracking-tighter sm:text-3xl">Tu pedido</h2>
-          <p class="mt-1 text-[10px] font-bold uppercase tracking-[0.2em] text-primary-600">{{ cartStore.totalCount }} {{ cartStore.totalCount === 1 ? 'producto seleccionado' : 'productos seleccionados' }}</p>
+          <h2 id="cart-title" class="text-2xl font-black uppercase italic tracking-tighter sm:text-3xl">{{ savedOrder ? 'Pedido recibido' : 'Tu pedido' }}</h2>
+          <p v-if="cartStore.totalCount" class="mt-1 text-xs font-semibold text-primary-700">{{ cartStore.totalCount }} {{ cartStore.totalCount === 1 ? 'producto seleccionado' : 'productos seleccionados' }}</p>
         </div>
         <button type="button" aria-label="Cerrar carrito" autofocus class="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-gray-100 text-gray-500 transition hover:bg-primary-50 hover:text-primary-600 sm:h-12 sm:w-12" @click="cartDialog.close()">
           <XMarkIcon class="h-5 w-5" aria-hidden="true" />
@@ -18,11 +18,28 @@
       </header>
 
       <div v-if="savedOrder" role="status" class="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-5 sm:px-6">
-        <h3 class="text-lg font-bold">{{ isDemo ? 'Pedido de prueba' : 'Pedido' }} #{{ savedOrder.id }}</h3>
-        <p class="text-sm text-gray-700">Pendiente de confirmación. Guardá el número de pedido.</p>
-        <p v-if="savedOrder.pickup_at" class="rounded-xl bg-green-50 px-3 py-2 text-base font-semibold text-green-900">Te esperamos {{ formatPickup(savedOrder.pickup_at) }} hs.</p>
-        <p v-if="pickupDetails" class="whitespace-pre-line break-words text-sm text-gray-700">{{ pickupDetails }}</p>
-        <button type="button" class="min-h-11 w-full rounded-xl bg-primary-600 px-3 text-sm font-semibold text-white hover:bg-primary-700" @click="cartDialog.close()">Seguir comprando</button>
+        <div>
+          <h3 class="text-xl font-bold">{{ isDemo ? 'Pedido de prueba' : 'Pedido' }} #{{ savedOrder.id }}</h3>
+          <p class="mt-1 text-sm text-gray-700">La tienda todavía tiene que confirmarlo. Guardá este número para retirar.</p>
+        </div>
+        <div v-if="savedOrder.pickup_at || pickupDetails" class="rounded-xl bg-primary-50 px-3 py-2.5 text-primary-900">
+          <p v-if="savedOrder.pickup_at" class="text-base font-semibold">Retiro elegido: {{ formatPickup(savedOrder.pickup_at) }} hs</p>
+          <p v-if="pickupDetails" class="whitespace-pre-line break-words text-sm">{{ pickupDetails }}</p>
+        </div>
+        <ul class="divide-y divide-gray-100 text-sm">
+          <li v-for="item in savedOrder.items" :key="item.id" class="flex justify-between gap-3 py-2">
+            <span class="min-w-0 break-words">{{ item.quantity }} × {{ item.name }}</span>
+            <span class="shrink-0 tabular-nums text-gray-700">${{ (item.price * item.quantity).toLocaleString('es-AR') }}</span>
+          </li>
+        </ul>
+        <div class="flex items-baseline justify-between gap-3 border-t border-gray-200 pt-3">
+          <span class="text-sm text-gray-700">Total · {{ savedOrder.payment }}</span>
+          <span class="text-xl font-black tabular-nums">${{ Number(savedOrder.total).toLocaleString('es-AR') }}</span>
+        </div>
+        <div class="flex flex-wrap gap-2 pt-1">
+          <button type="button" class="min-h-11 flex-1 rounded-xl border border-gray-300 px-3 text-sm font-semibold hover:bg-gray-50" @click="copyOrder">{{ copyState || 'Copiar pedido' }}</button>
+          <button type="button" class="min-h-11 flex-1 rounded-xl bg-primary-600 px-3 text-sm font-semibold text-white hover:bg-primary-700" @click="cartDialog.close()">Seguir comprando</button>
+        </div>
       </div>
 
       <div v-else-if="cartStore.items.length" class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 sm:px-6">
@@ -136,6 +153,7 @@ const customer = ref('');
 const pickupAt = ref(null);
 const savedOrder = ref(null);
 const orderError = ref('');
+const copyState = ref('');
 const isSubmitting = ref(false);
 let lastRequest;
 
@@ -207,10 +225,29 @@ watch(() => props.isOpen, isOpen => {
   if (isOpen && !cartDialog.value.open) cartDialog.value.showModal();
   if (!isOpen && cartDialog.value.open) cartDialog.value.close();
   if (!isOpen) {
-    savedOrder.value = null;
     orderError.value = '';
+    copyState.value = '';
   }
 }, { flush: 'post' });
+
+// El último pedido sigue a la vista al reabrir el carrito, hasta que se empieza otro.
+watch(() => cartStore.items.length, count => { if (count) savedOrder.value = null; });
+
+async function copyOrder() {
+  const order = savedOrder.value;
+  const text = [
+    `${settings.business_name} · Pedido #${order.id}`,
+    ...order.items.map(item => `${item.quantity} × ${item.name}`),
+    `Total: $${Number(order.total).toLocaleString('es-AR')} · ${order.payment}`,
+    order.pickup_at && `Retiro: ${formatPickup(order.pickup_at)} hs`
+  ].filter(Boolean).join('\n');
+  try {
+    await navigator.clipboard.writeText(text);
+    copyState.value = 'Pedido copiado';
+  } catch {
+    copyState.value = 'No se pudo copiar. Anotá el número.';
+  }
+}
 </script>
 
 <style>

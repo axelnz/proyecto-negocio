@@ -19,9 +19,9 @@
       <button type="button" :disabled="current === images.length - 1" aria-label="Foto siguiente"
         class="absolute right-3 top-1/2 hidden h-10 w-10 -translate-y-1/2 place-items-center rounded-full bg-white/90 text-gray-800 shadow md:grid disabled:opacity-0"
         @click="go(current + 1)"><ChevronRightIcon class="h-5 w-5" aria-hidden="true" /></button>
-      <div class="mt-3 flex justify-center gap-1.5">
+      <div class="mt-1 flex justify-center">
         <button v-for="(image, index) in images" :key="index" type="button" :aria-label="`Ver foto ${index + 1}`" :aria-current="index === current"
-          class="grid h-6 place-items-center" @click="go(index)">
+          class="grid h-11 w-11 place-items-center" @click="go(index)">
           <span class="block h-2 rounded-full transition-all duration-200" :class="index === current ? 'w-5 bg-primary-600' : 'w-2 bg-gray-300'"></span>
         </button>
       </div>

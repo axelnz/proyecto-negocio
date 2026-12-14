@@ -37,18 +37,27 @@
       {{ feedback.msg }}
     </div>
 
+    <div v-if="products.length" class="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1">
+      <div class="relative w-full max-w-md">
+        <MagnifyingGlassIcon aria-hidden="true" class="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-500" />
+        <input v-model="searchQuery" type="search" enterkeyhint="search" aria-label="Buscar productos" placeholder="Buscar por nombre, marca o proveedor"
+          class="h-12 w-full rounded-xl border border-gray-300 bg-white pl-10 pr-3 text-base placeholder:text-gray-500" />
+      </div>
+      <p v-if="searchQuery.trim()" role="status" class="text-sm text-gray-600">{{ filteredProducts.length }} de {{ products.length }}</p>
+    </div>
+
     <!-- Tabla -->
     <div class="bg-white shadow-xl rounded-3xl border border-gray-100 overflow-hidden">
       <div v-if="isLoading" class="p-20 text-center">
          <div class="inline-block w-12 h-12 border-4 border-primary-500 border-t-transparent rounded-full animate-spin mb-4"></div>
-         <p class="text-gray-400 font-medium">Sincronizando inventario...</p>
+         <p class="text-gray-600 font-medium">Sincronizando inventario...</p>
       </div>
       
       <div v-else>
       <ul class="divide-y divide-gray-200 lg:hidden" aria-label="Productos">
         <li v-for="product in filteredProducts" :key="product.id" class="space-y-2 p-3">
           <div class="flex items-start gap-2">
-            <label class="grid h-11 w-9 shrink-0 place-items-center rounded-lg">
+            <label class="grid h-11 w-11 shrink-0 place-items-center rounded-lg">
               <input type="checkbox" :checked="selectedIds.has(product.id)" :aria-label="`Seleccionar ${product.name}`"
                 class="h-5 w-5 accent-primary-600" @change="toggleSelection(product.id)" />
             </label>
@@ -69,7 +78,7 @@
           <span v-if="updatingRows[product.id]?.success" role="status" class="ml-2 text-sm text-green-800">Guardado</span>
         </li>
       </ul>
-      <div v-if="!filteredProducts.length" class="px-4 py-8 text-center text-sm text-gray-600">Sin productos.</div>
+      <div v-if="!filteredProducts.length" class="px-4 py-8 text-center text-sm text-gray-600">{{ searchQuery.trim() ? `No encontramos "${searchQuery.trim()}".` : 'Sin productos.' }}</div>
       <div v-else class="hidden overflow-x-auto lg:block">
         <table class="w-full text-left border-collapse whitespace-nowrap">
           <thead class="bg-gray-50/50 text-gray-400 border-b border-gray-100 uppercase text-[10px] font-black tracking-widest">
@@ -152,11 +161,14 @@ import { useRoute, useRouter } from 'vue-router';
 import api from '../../services/api';
 import PurchaseOrderModal from '../../components/admin/PurchaseOrderModal.vue';
 import { STOCK_STATUSES } from '../../services/stock';
+import { matchesSearch } from '../../services/search';
+import { MagnifyingGlassIcon } from '@heroicons/vue/24/outline';
 
 const route = useRoute();
 const router = useRouter();
 
 const products = ref([]);
+const searchQuery = ref('');
 const isLoading = ref(true);
 const feedback = ref(null);
 const selectedIds = ref(new Set());
@@ -175,8 +187,8 @@ const activeFilterLabel = computed(() => {
 });
 
 const filteredProducts = computed(() => {
-   if (!activeFilter.value) return products.value;
    return products.value.filter(p => {
+      if (!matchesSearch(searchQuery.value, p.name, p.brand_name, p.supplier_name, p.category_name)) return false;
       if (activeFilter.value === 'low-stock') {
          return p.stock_status === 'bajo' || p.stock_status === 'sin_stock';
       }

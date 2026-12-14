@@ -1,5 +1,5 @@
 <template>
-  <div class="cart-stepper" :class="large ? 'h-12' : 'h-11'">
+  <div class="cart-stepper" :class="large ? 'h-14' : 'h-12'">
     <Transition name="stepper" mode="out-in">
       <button v-if="!quantity" key="add" type="button" :aria-label="`Agregar ${product.name}`"
         class="flex h-full w-full items-center justify-center gap-1 rounded-xl bg-primary-600 px-2 font-semibold text-white hover:bg-primary-700 active:scale-[0.97]"
@@ -10,9 +10,9 @@
       </button>
 
       <div v-else-if="editing" key="edit" role="group" :aria-label="`Cantidad de ${product.name}`"
-        class="flex h-full w-full items-center justify-between rounded-xl border-2 border-primary-600 bg-white p-0.5">
+        class="flex h-full w-full items-center justify-between overflow-hidden rounded-xl border-2 border-primary-600 bg-white">
         <button type="button" :aria-label="quantity === 1 ? `Quitar ${product.name}` : `Restar uno de ${product.name}`"
-          class="grid h-full aspect-square place-items-center rounded-lg text-primary-700 hover:bg-primary-50 active:scale-90"
+          class="grid h-full min-w-11 place-items-center text-primary-700 hover:bg-primary-50 active:scale-90"
           @click="change(-1)">
           <TrashIcon v-if="quantity === 1" class="h-4 w-4" aria-hidden="true" />
           <MinusIcon v-else class="h-4 w-4" aria-hidden="true" />
@@ -24,14 +24,14 @@
         </span>
         <button type="button" :disabled="quantity >= limit" :aria-label="`Sumar uno de ${product.name}`"
           :title="quantity >= limit ? `Máximo ${limit} por producto` : undefined"
-          class="grid h-full aspect-square place-items-center rounded-lg bg-primary-600 text-white hover:bg-primary-700 active:scale-90 disabled:bg-gray-200 disabled:text-gray-500"
+          class="grid h-full min-w-11 place-items-center bg-primary-600 text-white hover:bg-primary-700 active:scale-90 disabled:bg-gray-200 disabled:text-gray-500"
           @click="change(1)">
           <PlusIcon class="h-4 w-4" aria-hidden="true" />
         </button>
       </div>
 
       <button v-else key="done" type="button" :aria-label="`${quantity} de ${product.name} en el carrito. Cambiar cantidad`"
-        class="confirmed flex h-full w-full items-center justify-center gap-1.5 rounded-xl bg-green-600 px-2 font-semibold text-white hover:bg-green-700"
+        class="confirmed flex h-full w-full items-center justify-center gap-1.5 rounded-xl bg-green-700 px-2 font-semibold text-white hover:bg-green-800"
         :class="large ? 'text-base' : 'text-sm'"
         @click="edit">
         <CheckIcon class="check h-4 w-4" aria-hidden="true" />

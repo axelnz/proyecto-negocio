@@ -87,7 +87,7 @@ const stages = [
 const messages = {
   pending: { title: 'Recibimos su pedido', text: 'En breve lo confirmamos.', icon: ShoppingBagIcon, tone: 'bg-primary-50 text-primary-900' },
   confirmed: { title: 'Su pedido está en preparación', text: 'Le avisamos acá cuando esté listo.', icon: ShoppingBagIcon, tone: 'bg-primary-50 text-primary-900' },
-  ready: { title: '¡Su pedido está listo para retirar!', text: 'Lo esperamos.', icon: CheckCircleIcon, tone: 'bg-green-600 text-white ready' },
+  ready: { title: '¡Su pedido está listo para retirar!', text: 'Lo esperamos.', icon: CheckCircleIcon, tone: 'bg-green-700 text-white ready' },
   delivered: { title: '¡Gracias por su compra!', text: 'El pedido ya fue entregado.', icon: FaceSmileIcon, tone: 'bg-gray-50 text-gray-900' },
   cancelled: { title: 'El pedido fue cancelado', text: 'Si tiene dudas, consulte con la tienda.', icon: XCircleIcon, tone: 'bg-gray-100 text-gray-800' }
 };

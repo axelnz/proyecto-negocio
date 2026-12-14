@@ -90,7 +90,7 @@ watch(expanded, open => { if (!open) measure(); });
 
 function chipClass(chip) {
   const active = props.modelValue === chip.id;
-  if (chip.id === OFFERS) return active ? 'border-amber-500 bg-amber-500 text-white' : 'border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100';
+  if (chip.id === OFFERS) return active ? 'border-amber-400 bg-amber-400 text-amber-950' : 'border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100';
   return active ? 'border-primary-600 bg-primary-600 text-white shadow-sm' : 'border-gray-100 bg-gray-50 text-gray-700 hover:bg-primary-50';
 }
 </script>

@@ -14,7 +14,7 @@
             @click="isCartOpen = true"
           >
             <ShoppingBagIcon class="h-5 w-5 sm:h-6 sm:w-6" aria-hidden="true" />
-            <span v-if="cartStore.totalCount" aria-hidden="true" class="absolute -right-1 -top-1 rounded-full border border-white bg-secondary-500 px-1.5 text-xs font-bold leading-5 text-white">{{ cartStore.totalCount }}</span>
+            <span v-if="cartStore.totalCount" aria-hidden="true" class="absolute -right-1 -top-1 rounded-full border border-white bg-secondary-600 px-1.5 text-xs font-bold leading-5 text-white">{{ cartStore.totalCount }}</span>
           </button>
         </div>
       </nav>

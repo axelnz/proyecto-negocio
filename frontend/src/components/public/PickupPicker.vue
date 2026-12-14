@@ -10,9 +10,9 @@
           <span :key="dayWord" class="text-primary-700">{{ dayWord }}</span>
         </Transition>
         <span>a las</span>
-        <div role="group" aria-label="Hora de retiro" class="ml-auto flex h-11 items-center rounded-xl border-2 border-primary-600 bg-white p-0.5">
+        <div role="group" aria-label="Hora de retiro" class="ml-auto flex h-12 items-center overflow-hidden rounded-xl border-2 border-primary-600 bg-white">
           <button type="button" :disabled="index === 0" aria-label="15 minutos antes"
-            class="grid h-full aspect-square place-items-center rounded-lg text-primary-700 hover:bg-primary-50 active:scale-90 disabled:text-gray-300 disabled:hover:bg-transparent"
+            class="grid h-full w-11 place-items-center text-primary-700 hover:bg-primary-50 active:scale-90 disabled:text-gray-300 disabled:hover:bg-transparent"
             @pointerdown="hold(-1)" @pointerup="release" @pointerleave="release" @pointercancel="release" @click="tap(-1)">
             <MinusIcon class="h-4 w-4" aria-hidden="true" />
           </button>
@@ -26,7 +26,7 @@
           </button>
 
           <button type="button" :disabled="index === slots.length - 1" aria-label="15 minutos después"
-            class="grid h-full aspect-square place-items-center rounded-lg bg-primary-600 text-white hover:bg-primary-700 active:scale-90 disabled:bg-gray-200 disabled:text-gray-500"
+            class="grid h-full w-11 place-items-center bg-primary-600 text-white hover:bg-primary-700 active:scale-90 disabled:bg-gray-200 disabled:text-gray-500"
             @pointerdown="hold(1)" @pointerup="release" @pointerleave="release" @pointercancel="release" @click="tap(1)">
             <PlusIcon class="h-4 w-4" aria-hidden="true" />
           </button>
@@ -37,14 +37,14 @@
         <div v-if="picking" class="mt-3 rounded-2xl border border-gray-200 bg-gray-50 p-3" @keydown.esc="picking = false">
           <div v-if="pickerDays.length > 1" role="group" aria-label="Día" class="mb-3 inline-flex rounded-lg bg-white p-0.5 shadow-sm">
             <button v-for="day in pickerDays" :key="day.offset" type="button" :aria-pressed="pickerDay === day.offset"
-              class="min-h-9 rounded-md px-3 text-sm font-semibold capitalize"
+              class="min-h-11 rounded-md px-3 text-sm font-semibold capitalize"
               :class="pickerDay === day.offset ? 'bg-primary-600 text-white' : 'text-gray-600 hover:bg-gray-100'"
               @click="pickerDay = day.offset; pickerHour = null">{{ day.label }}</button>
           </div>
           <p class="mb-1.5 text-xs font-semibold text-gray-600">Hora</p>
           <div class="grid grid-cols-6 gap-1.5">
             <button v-for="hour in pickerHours" :key="hour" type="button" :aria-pressed="activeHour === hour"
-              class="min-h-10 rounded-lg text-sm font-bold tabular-nums"
+              class="min-h-11 rounded-lg text-sm font-bold tabular-nums"
               :class="activeHour === hour ? 'bg-primary-600 text-white' : 'bg-white text-gray-800 hover:bg-primary-50'"
               @click="pickerHour = hour">{{ hour }}</button>
           </div>
@@ -52,7 +52,7 @@
           <div class="grid grid-cols-4 gap-1.5">
             <button v-for="minute in [0, 15, 30, 45]" :key="minute" type="button" :disabled="!slotAt(activeHour, minute)"
               :aria-pressed="isSelected(activeHour, minute)"
-              class="min-h-10 rounded-lg text-sm font-bold tabular-nums disabled:bg-transparent disabled:text-gray-300"
+              class="min-h-11 rounded-lg text-sm font-bold tabular-nums disabled:bg-transparent disabled:text-gray-300"
               :class="isSelected(activeHour, minute) ? 'bg-primary-600 text-white' : 'bg-white text-gray-800 hover:bg-primary-50'"
               @click="choose(activeHour, minute)">:{{ String(minute).padStart(2, '0') }}</button>
           </div>
@@ -62,8 +62,8 @@
       <!-- Hilo del día: se puede arrastrar el punto (o tocar la barra) para elegir la hora. -->
       <div ref="track" role="slider" tabindex="0" aria-label="Hora de retiro en el día"
         :aria-valuemin="0" :aria-valuemax="slots.length - 1" :aria-valuenow="index" :aria-valuetext="`${dayWord} ${formatTime(selected)}`"
-        class="relative mt-2 h-8 cursor-pointer touch-none rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
-        @pointerdown="dragStart" @pointermove="dragMove" @pointerup="dragEnd" @pointercancel="dragEnd"
+        class="relative mt-1 h-11 cursor-pointer touch-pan-y rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+        @pointerdown="dragStart" @pointermove="dragMove" @pointerup="dragEnd" @pointercancel="dragCancel"
         @keydown.right.prevent="step(1)" @keydown.left.prevent="step(-1)">
         <div class="absolute inset-x-0 top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-gray-200">
           <span v-for="(segment, i) in daySegments" :key="i" class="absolute inset-y-0 rounded-full bg-primary-200"
@@ -83,7 +83,7 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { MinusIcon, PlusIcon } from '@heroicons/vue/24/outline';
-import { formatTime, rangesFor, slotDays } from '../../services/pickup';
+import { formatTime, isOpenAt, rangesFor, slotDays } from '../../services/pickup';
 
 // v-model: fecha y hora de retiro (Date). Arranca en el primer horario posible, así el que no
 // toca nada ya tiene horario. − / + mueven de a 15 min y saltan lo cerrado; tocando la hora se escribe a mano.
@@ -119,7 +119,7 @@ const dayWord = computed(() => {
 
 const hint = computed(() => {
   if (notice.value) return { text: notice.value, warn: true };
-  if (index.value === 0 && dayOffset(selected.value) > 0) return { text: 'Ahora estamos cerrados: elegí un horario para cuando abramos.', warn: true };
+  if (index.value === 0 && (dayOffset(selected.value) > 0 || !isOpenAt(now.value, props.hours))) return { text: 'Ahora estamos cerrados: elegí un horario para cuando abramos.', warn: true };
   const minutes = Math.round((selected.value - now.value) / 60000);
   if (dayOffset(selected.value) > 0 || minutes > 240) return { text: 'Tocá la hora o arrastrá el punto para cambiarla.', warn: false };
   const hours = Math.floor(minutes / 60);
@@ -234,15 +234,38 @@ function pickFromPointer(event) {
     navigator.vibrate?.(4);
   }
 }
+// Con el dedo, la hora cambia recién al deslizar de costado o al soltar un toque:
+// así, apoyar el dedo en la barra para bajar por el carrito no la modifica.
+const DRAG_THRESHOLD = 8;
+let press = null;
 function dragStart(event) {
+  if (!event.isPrimary || event.button) return;
+  press = { id: event.pointerId, x: event.clientX, y: event.clientY, index: index.value };
+  if (event.pointerType !== 'touch') beginDrag(event);
+}
+function beginDrag(event) {
   dragging.value = true;
   track.value.setPointerCapture(event.pointerId);
   pickFromPointer(event);
 }
 function dragMove(event) {
-  if (dragging.value) pickFromPointer(event);
+  if (press?.id !== event.pointerId) return;
+  if (dragging.value) return pickFromPointer(event);
+  const x = Math.abs(event.clientX - press.x);
+  const y = Math.abs(event.clientY - press.y);
+  if (y > DRAG_THRESHOLD && y >= x) press = null;
+  else if (x > DRAG_THRESHOLD) beginDrag(event);
 }
-function dragEnd() {
+function dragEnd(event) {
+  if (press?.id !== event.pointerId) return;
+  if (!dragging.value) pickFromPointer(event);
+  press = null;
+  dragging.value = false;
+}
+function dragCancel(event) {
+  if (press?.id !== event.pointerId) return;
+  if (dragging.value) index.value = press.index;
+  press = null;
   dragging.value = false;
 }
 </script>

@@ -1,7 +1,7 @@
 <template>
   <div class="min-h-[100dvh] bg-gray-50 text-gray-900 md:flex md:h-[100dvh]">
     <aside class="hidden w-56 shrink-0 flex-col border-r border-gray-200 bg-white md:flex">
-      <p class="px-5 py-5 text-lg font-bold tracking-tight">Almacén Mont</p>
+      <p class="px-5 py-5 text-lg font-bold tracking-tight">Almacen Montt</p>
       <nav aria-label="Panel" class="flex flex-1 flex-col gap-1 overflow-y-auto px-3">
         <router-link v-for="link in navigation" :key="link.to" :to="link.to" exact-active-class="bg-primary-50 text-primary-600" class="rounded-lg px-3 py-3 text-sm font-semibold hover:bg-gray-100">
           {{ link.label }}
@@ -14,7 +14,7 @@
 
     <div class="min-w-0 flex-1 md:flex md:flex-col">
       <header class="sticky top-0 z-20 flex min-h-16 items-center justify-between gap-3 border-b border-gray-200 bg-white px-3 sm:px-6">
-        <router-link to="/admin" class="text-base font-bold md:hidden">Panel</router-link>
+        <router-link to="/admin" class="inline-flex min-h-11 min-w-11 items-center text-base font-bold md:hidden">Panel</router-link>
         <span class="hidden min-w-0 truncate text-sm font-medium text-gray-700 md:block">{{ authStore.user?.name }}</span>
         <div class="flex items-center gap-2 md:hidden">
           <router-link to="/admin/products" class="rounded-lg bg-primary-50 px-3 py-3 text-sm font-semibold text-primary-600">Productos</router-link>

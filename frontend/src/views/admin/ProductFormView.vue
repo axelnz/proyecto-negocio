@@ -53,12 +53,12 @@
             <span v-if="index === 0" class="absolute left-1.5 top-1.5 rounded-md bg-primary-600 px-1.5 py-0.5 text-[11px] font-semibold text-white">Principal</span>
             <div class="mt-1 flex justify-between">
               <button v-if="index > 0" type="button" :aria-label="`Mover foto ${index + 1} antes`"
-                class="grid h-9 w-9 place-items-center rounded-lg text-gray-600 hover:bg-gray-100" @click="movePhoto(index, -1)">
+                class="grid h-11 w-11 place-items-center rounded-lg text-gray-600 hover:bg-gray-100" @click="movePhoto(index, -1)">
                 <ArrowLeftIcon class="h-4 w-4" aria-hidden="true" />
               </button>
               <span v-else></span>
               <button type="button" :aria-label="`Quitar foto ${index + 1}`"
-                class="grid h-9 w-9 place-items-center rounded-lg text-gray-600 hover:bg-red-50 hover:text-red-700" @click="photos.splice(index, 1)">
+                class="grid h-11 w-11 place-items-center rounded-lg text-gray-600 hover:bg-red-50 hover:text-red-700" @click="photos.splice(index, 1)">
                 <TrashIcon class="h-4 w-4" aria-hidden="true" />
               </button>
             </div>

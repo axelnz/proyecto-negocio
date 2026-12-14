@@ -24,6 +24,7 @@ export default {
         },
         secondary: {
           500: '#8b5cf6', // Violeta (Morado)
+          600: '#7c3aed', // Con texto blanco encima
         }
       }
     },

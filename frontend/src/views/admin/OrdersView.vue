@@ -36,10 +36,17 @@
           <span class="font-bold tabular-nums">${{ order.total.toLocaleString('es-AR') }}</span>
         </div>
         <p v-if="order.notes" class="mt-2 break-words text-sm text-gray-700">{{ order.notes }}</p>
-        <div v-if="actionsFor(order).length" class="mt-3 flex flex-wrap gap-2">
+        <div v-if="cancelling === order.id && canCancel(order)" role="group" :aria-label="`Cancelar el pedido #${order.id}`" class="mt-3 rounded-xl bg-red-50 p-3" @keydown.esc="cancelling = null">
+          <p class="text-sm font-semibold text-red-900">¿Cancelar el pedido #{{ order.id }}? No se puede deshacer.</p>
+          <div class="mt-3 flex flex-wrap justify-between gap-2">
+            <button :ref="focusButton" type="button" :disabled="busy !== null" class="min-h-11 rounded-xl border border-gray-300 bg-white px-3 text-sm font-semibold text-gray-800 hover:bg-gray-50 disabled:opacity-50" @click="cancelling = null">No, volver</button>
+            <button type="button" :disabled="busy !== null" class="min-h-11 rounded-xl bg-red-700 px-3 text-sm font-semibold text-white hover:bg-red-800 disabled:opacity-50" @click="changeOrder(order, 'cancel')">Sí, cancelar</button>
+          </div>
+        </div>
+        <div v-else-if="actionsFor(order).length" class="mt-3 flex flex-wrap gap-2">
           <button v-for="action in actionsFor(order)" :key="action.id" type="button" :disabled="busy !== null"
             :class="action.primary ? 'bg-primary-600 text-white hover:bg-primary-700' : 'border border-gray-300 text-gray-800 hover:bg-gray-50'"
-            class="min-h-11 rounded-xl px-3 text-sm font-semibold disabled:opacity-50" @click="changeOrder(order, action.id)">
+            class="min-h-11 rounded-xl px-3 text-sm font-semibold disabled:opacity-50" @click="action.id === 'cancel' ? cancelling = order.id : changeOrder(order, action.id)">
             {{ action.label }}
           </button>
         </div>
@@ -49,7 +56,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue';
 import api from '../../services/api';
 import { isDemo } from '../../services/demoMode';
 import { useOrdersStore } from '../../stores/orders';
@@ -65,6 +72,14 @@ const ordersStore = useOrdersStore();
 const orders = computed(() => ordersStore.orders);
 const isLoading = computed(() => !ordersStore.loaded);
 const busy = ref(null);
+// Pedido que espera la confirmación para cancelarse.
+const cancelling = ref(null);
+const canCancel = order => !['delivered', 'cancelled'].includes(order.status);
+let focused = null;
+function focusButton(element) {
+  if (element && element !== focused) nextTick(() => element.focus());
+  focused = element;
+}
 const actionError = ref('');
 const error = computed(() => actionError.value || ordersStore.error);
 const statuses = {
@@ -90,7 +105,7 @@ function actionsFor(order) {
   const actions = [];
   if (nextActions[order.status]) actions.push(nextActions[order.status]);
   if (order.status !== 'pending' && !order.paid) actions.push({ id: 'pay', label: 'Marcar pagado' });
-  if (order.status !== 'delivered') actions.push({ id: 'cancel', label: 'Cancelar' });
+  if (canCancel(order)) actions.push({ id: 'cancel', label: 'Cancelar' });
   return actions;
 }
 
@@ -101,6 +116,7 @@ async function changeOrder(order, action) {
   try {
     const { data } = await api.patch(`/orders/${order.id}`, { action });
     ordersStore.replace(data.data);
+    if (action === 'cancel') cancelling.value = null;
   } catch (problem) {
     actionError.value = problem.response?.data?.error || 'No se pudo actualizar el pedido.';
   } finally {

@@ -9,11 +9,11 @@
         to="/admin/categories"
         class="bg-white p-3 sm:p-5 rounded-xl shadow-sm border-l-4 border-indigo-500 flex flex-col justify-between min-h-28 transition-all hover:shadow-md hover:scale-[1.02] cursor-pointer group"
       >
-        <h3 class="text-xs font-bold text-gray-400 uppercase tracking-widest group-hover:text-indigo-600 transition-colors">Categorías</h3>
+        <h3 class="text-xs font-bold text-gray-600 uppercase tracking-widest group-hover:text-indigo-600 transition-colors">Categorías</h3>
         <div v-if="isLoading" class="mt-2 text-indigo-500 animate-pulse font-medium text-lg">Cargando...</div>
         <div v-else class="flex items-baseline gap-2">
             <p class="text-3xl font-black text-gray-900 mt-2">{{ stats.totalCategories }}</p>
-            <span class="text-xs text-gray-400 font-medium">rubros activos</span>
+            <span class="text-xs text-gray-600 font-medium">rubros activos</span>
         </div>
       </router-link>
 
@@ -22,11 +22,11 @@
         to="/admin/products?filter=low-stock"
         class="bg-white p-3 sm:p-5 rounded-xl shadow-sm border-l-4 border-red-500 flex flex-col justify-between min-h-28 transition-all hover:shadow-md hover:scale-[1.02] cursor-pointer group"
       >
-        <h3 class="text-xs font-bold text-gray-400 uppercase tracking-widest group-hover:text-red-600 transition-colors">Stock Bajo</h3>
+        <h3 class="text-xs font-bold text-gray-600 uppercase tracking-widest group-hover:text-red-600 transition-colors">Stock Bajo</h3>
         <div v-if="isLoading" class="mt-2 text-red-500 animate-pulse font-medium text-lg">Cargando...</div>
         <div v-else class="flex flex-col">
             <p :class="stats.lowStockProducts > 0 ? 'text-red-600' : 'text-gray-900'" class="text-3xl font-black mt-2">{{ stats.lowStockProducts }}</p>
-            <p class="text-xs text-red-400 font-bold mt-2 uppercase tracking-tighter">{{ stats.lowStockProducts > 0 ? '¡Reponer pronto!' : 'Todo en orden' }}</p>
+            <p class="text-xs text-red-700 font-bold mt-2 uppercase tracking-tighter">{{ stats.lowStockProducts > 0 ? '¡Reponer pronto!' : 'Todo en orden' }}</p>
         </div>
       </router-link>
 
@@ -35,11 +35,11 @@
         to="/admin/products?filter=featured"
         class="bg-white p-3 sm:p-5 rounded-xl shadow-sm border-l-4 border-yellow-400 flex flex-col justify-between min-h-28 transition-all hover:shadow-md hover:scale-[1.02] cursor-pointer group"
       >
-        <h3 class="text-xs font-bold text-gray-400 uppercase tracking-widest group-hover:text-yellow-600 transition-colors">Destacados</h3>
+        <h3 class="text-xs font-bold text-gray-600 uppercase tracking-widest group-hover:text-yellow-600 transition-colors">Destacados</h3>
         <div v-if="isLoading" class="mt-2 text-yellow-500 animate-pulse font-medium text-lg">Cargando...</div>
         <div v-else class="flex items-baseline gap-2">
             <p class="text-3xl font-black text-gray-900 mt-2">{{ stats.featuredProducts }}</p>
-            <span class="text-xs text-gray-400 font-medium">en vidriera</span>
+            <span class="text-xs text-gray-600 font-medium">en vidriera</span>
         </div>
       </router-link>
 
@@ -48,11 +48,11 @@
         to="/admin/products?filter=promo"
         class="bg-white p-3 sm:p-5 rounded-xl shadow-sm border-l-4 border-blue-500 flex flex-col justify-between min-h-28 transition-all hover:shadow-md hover:scale-[1.02] cursor-pointer group"
       >
-        <h3 class="text-xs font-bold text-gray-400 uppercase tracking-widest group-hover:text-blue-600 transition-colors">Ofertas</h3>
+        <h3 class="text-xs font-bold text-gray-600 uppercase tracking-widest group-hover:text-blue-600 transition-colors">Ofertas</h3>
         <div v-if="isLoading" class="mt-2 text-blue-500 animate-pulse font-medium text-lg">Cargando...</div>
         <div v-else class="flex items-baseline gap-2">
             <p class="text-3xl font-black text-gray-900 mt-2">{{ stats.promotionProducts }}</p>
-            <span class="text-xs text-gray-400 font-medium">activas</span>
+            <span class="text-xs text-gray-600 font-medium">activas</span>
         </div>
       </router-link>
 

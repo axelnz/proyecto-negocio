@@ -4,10 +4,10 @@
     <div class="rounded-[1.75rem] border border-gray-100 bg-white p-3 shadow-xl sm:rounded-[2.5rem] sm:p-4">
       <div class="relative w-full max-w-sm">
         <MagnifyingGlassIcon aria-hidden="true" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500" />
-        <input v-model="searchQuery" type="search" aria-label="Buscar productos" placeholder="Buscar productos" class="h-11 w-full rounded-2xl border border-gray-200 bg-gray-50 pl-9 pr-3 text-base font-medium placeholder:text-gray-500 focus:border-primary-500 focus:bg-white focus:outline-none focus:ring-1 focus:ring-primary-500 sm:h-10 sm:text-sm" />
+        <input v-model="catalogView.query" type="search" enterkeyhint="search" aria-label="Buscar productos" placeholder="Buscar productos" class="h-11 w-full rounded-2xl border border-gray-200 bg-gray-50 pl-9 pr-3 text-base font-medium placeholder:text-gray-500 focus:border-primary-500 focus:bg-white focus:outline-none focus:ring-1 focus:ring-primary-500 sm:h-10 sm:text-sm" />
       </div>
 
-      <CategoryChips v-model="selectedCategory" :categories="categories" :offers-count="offersCount" />
+      <CategoryChips v-model="catalogView.category" :categories="categories" :offers-count="offersCount" />
     </div>
 
     <div v-if="isLoading" role="status" class="grid grid-cols-2 gap-3 pt-4 sm:grid-cols-3 lg:grid-cols-4">
@@ -51,7 +51,13 @@
       </article>
     </div>
 
-    <p v-else class="py-12 text-center text-sm text-gray-600">{{ products.length ? 'Sin resultados.' : 'Todavía no hay productos.' }}</p>
+    <div v-else class="py-12 text-center text-sm text-gray-600">
+      <template v-if="products.length">
+        <p role="status" class="break-words">{{ catalogView.query.trim() ? `No encontramos "${catalogView.query.trim()}"${catalogView.category === null ? '' : ' en esta categoría'}.` : 'No hay productos en esta categoría.' }}</p>
+        <button type="button" class="mt-2 min-h-11 rounded-lg px-3 font-semibold text-primary-700 underline" @click="showAll">Ver todos los productos</button>
+      </template>
+      <p v-else>Todavía no hay productos.</p>
+    </div>
   </section>
 </template>
 
@@ -60,7 +66,8 @@ import { computed, inject, onMounted, ref, watchEffect } from 'vue';
 import { MagnifyingGlassIcon, PhotoIcon } from '@heroicons/vue/24/outline';
 import CartStepper from '../../components/public/CartStepper.vue';
 import CategoryChips from '../../components/public/CategoryChips.vue';
-import { OFFERS } from '../../services/catalog';
+import { catalogView, OFFERS } from '../../services/catalog';
+import { matchesSearch } from '../../services/search';
 import api from '../../services/api';
 import { demoUrl, isDemo } from '../../services/demoMode';
 import { useCartStore } from '../../stores/cart';
@@ -70,8 +77,6 @@ const products = ref([]);
 const categories = ref([]);
 const isLoading = ref(true);
 const loadError = ref(false);
-const searchQuery = ref('');
-const selectedCategory = ref(null);
 const settings = inject('storeSettings');
 const cartStore = useCartStore();
 
@@ -80,15 +85,20 @@ watchEffect(() => { document.title = settings.business_name; });
 const offersCount = computed(() => products.value.filter(product => product.en_promocion).length);
 
 const visibleProducts = computed(() => {
-  const query = searchQuery.value.trim().toLocaleLowerCase('es-AR');
-  const categoryName = categories.value.find(category => category.id === selectedCategory.value)?.name;
+  const { query, category: selected } = catalogView;
+  const categoryName = categories.value.find(category => category.id === selected)?.name;
   return products.value
-    .filter(product => product.name.toLocaleLowerCase('es-AR').includes(query) &&
-      (selectedCategory.value === null || (selectedCategory.value === OFFERS && product.en_promocion) || product.category_id === selectedCategory.value ||
+    .filter(product => matchesSearch(query, product.name, product.category_name, product.brand_name) &&
+      (selected === null || (selected === OFFERS && product.en_promocion) || product.category_id === selected ||
         (categoryName && product.category_name === categoryName)))
     .sort((first, second) => Number(isAvailable(second)) - Number(isAvailable(first)) ||
       Number(Boolean(second.destacado)) - Number(Boolean(first.destacado)));
 });
+
+function showAll() {
+  catalogView.query = '';
+  catalogView.category = null;
+}
 
 function consultationLink(product) {
   const text = encodeURIComponent(`Hola, quisiera consultar por ${product.name}.`);
@@ -105,6 +115,10 @@ async function fetchData() {
     ]);
     products.value = productResponse.data.data;
     categories.value = categoryResponse.data.data;
+    // Si la categoría recordada ya no existe, vuelve a Todas.
+    const { category } = catalogView;
+    const exists = category === OFFERS ? offersCount.value > 0 : categories.value.some(({ id }) => id === category);
+    if (category !== null && !exists) catalogView.category = null;
     cartStore.refreshProducts(products.value, true);
   } catch (error) {
     loadError.value = true;
