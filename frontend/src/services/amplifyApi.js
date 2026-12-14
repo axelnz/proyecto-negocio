@@ -77,6 +77,13 @@ async function request(backend, method, path, body) {
     return dataFrom(backend.rpc(catalogFunctions[path]));
   }
 
+  const tracking = path.match(/^\/public\/orders\/([0-9a-f-]{36})$/)?.[1];
+  if (method === 'get' && tracking) {
+    const data = await dataFrom(backend.rpc('mont_order_tracking', { p_request: tracking }));
+    if (!data) throw requestError('No encontramos este pedido.', 404);
+    return data;
+  }
+
   const publicProduct = path.match(/^\/public\/products\/(\d+)$/)?.[1];
   if (method === 'get' && publicProduct) {
     const data = await dataFrom(backend.rpc('mont_catalog_item', { p_id: Number(publicProduct) }));

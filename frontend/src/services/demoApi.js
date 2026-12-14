@@ -123,6 +123,7 @@ function createOrder(database, values) {
 
   const order = {
     id: database.nextOrderId++,
+    request_id: values.request_id,
     date: new Date().toISOString(),
     customer: String(values.customer ?? '').trim().slice(0, 60) || 'Cliente de prueba',
     customer_whatsapp: whatsapp,
@@ -135,7 +136,7 @@ function createOrder(database, values) {
     total: items.reduce((sum, item) => sum + Math.round(item.price * 100) * item.quantity, 0) / 100
   };
   database.orders.unshift(order);
-  const { customer_whatsapp, ...receipt } = order;
+  const { customer_whatsapp, request_id, ...receipt } = order;
   return receipt;
 }
 
@@ -165,6 +166,13 @@ function list(database, path) {
   if (path === '/public/categories') return database.categories.filter(category => category.active);
   if (path === '/public/settings' || path === '/settings') return database.settings;
   if (path === '/orders') return database.orders;
+  const tracking = path.match(/^\/public\/orders\/([0-9a-f-]{36})$/)?.[1];
+  if (tracking) {
+    const order = database.orders.find(entry => entry.request_id === tracking);
+    if (!order) throw new DemoError('No encontramos este pedido.', 404);
+    const { id, date, status, pickup_at, items, total, payment, paid } = order;
+    return { id, date, status, pickup_at, items, total, payment, paid };
+  }
   if (path === '/dashboard/stats') {
     return {
       totalCategories: database.categories.filter(category => category.active).length,

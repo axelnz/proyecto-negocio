@@ -17,24 +17,7 @@
         </button>
       </header>
 
-      <div v-if="savedOrder" class="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-5 sm:px-6">
-        <div role="status">
-          <h3 class="text-lg font-bold">{{ isDemo ? 'Pedido de prueba' : 'Pedido' }} #{{ savedOrder.id }}</h3>
-          <p class="text-sm text-gray-700">Pendiente de confirmación</p>
-        </div>
-        <p v-if="pickupDetails" class="whitespace-pre-line break-words text-sm text-gray-700">{{ pickupDetails }}</p>
-        <p v-if="savedOrder.pickup_at" class="rounded-xl bg-green-50 px-3 py-2 text-base font-semibold text-green-900">Te esperamos {{ formatPickup(savedOrder.pickup_at) }} hs.</p>
-        <p v-else-if="!isDemo && !settings.whatsapp_number" class="text-sm text-gray-700">Guardá el número de pedido para consultar con la tienda.</p>
-        <details v-if="isDemo" class="rounded-xl border border-gray-200 p-3">
-          <summary class="flex min-h-8 cursor-pointer items-center text-sm font-semibold text-primary-700">Ver mensaje de WhatsApp simulado</summary>
-          <p class="mt-2 whitespace-pre-line break-words text-sm text-gray-700">{{ savedOrderMessage }}</p>
-        </details>
-        <a v-else-if="settings.whatsapp_number" :href="savedOrderWhatsApp" target="_blank" rel="noopener noreferrer" class="flex min-h-11 items-center justify-center rounded-xl bg-primary-600 px-3 text-sm font-semibold text-white hover:bg-primary-700">Coordinar el retiro por WhatsApp</a>
-        <router-link v-if="isDemo || authStore.isAuthenticated" :to="{ name: 'shop-orders' }" class="flex min-h-11 items-center justify-center rounded-xl bg-primary-600 px-3 text-sm font-semibold text-white hover:bg-primary-700">Ver en el panel</router-link>
-        <button type="button" class="min-h-11 px-2 text-sm font-semibold text-primary-700 underline" @click="cartDialog.close()">Seguir comprando</button>
-      </div>
-
-      <div v-else-if="cartStore.items.length" class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 sm:px-6">
+      <div v-if="cartStore.items.length" class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 sm:px-6">
         <ul class="divide-y divide-gray-200">
           <li v-for="item in cartStore.items" :key="item.id" class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-3">
             <div class="min-w-0 flex-1 basis-28">
@@ -97,7 +80,7 @@
         </div>
       </div>
 
-      <div v-if="!savedOrder && cartStore.items.length" class="shrink-0 space-y-2 border-t border-gray-200 bg-white px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6">
+      <div v-if="cartStore.items.length" class="shrink-0 space-y-2 border-t border-gray-200 bg-white px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6">
         <div class="flex flex-wrap items-baseline justify-between gap-x-2">
           <span class="text-sm font-medium">Total</span>
           <span class="text-2xl font-black tracking-tighter tabular-nums">${{ cartStore.totalAmount.toLocaleString('es-AR') }}</span>
@@ -126,9 +109,9 @@
 import { computed, inject, ref, watch } from 'vue';
 import { MinusIcon, PlusIcon, XMarkIcon } from '@heroicons/vue/24/outline';
 import PickupPicker from './PickupPicker.vue';
-import { formatPickup } from '../../services/pickup';
+import { useRouter } from 'vue-router';
+import { rememberOrder } from '../../services/trackedOrders';
 import { useCartStore } from '../../stores/cart';
-import { useAuthStore } from '../../stores/auth';
 import api from '../../services/api';
 import { isDemo } from '../../services/demoMode';
 import { savesOrders } from '../../services/amplifyMode';
@@ -136,13 +119,12 @@ import { savesOrders } from '../../services/amplifyMode';
 const props = defineProps({ isOpen: Boolean });
 const emit = defineEmits(['close']);
 const cartStore = useCartStore();
-const authStore = useAuthStore();
+const router = useRouter();
 const settings = inject('storeSettings');
 const cartDialog = ref(null);
 const paymentMethod = ref('');
 const customer = ref('');
 const pickupAt = ref(null);
-const savedOrder = ref(null);
 const orderError = ref('');
 const isSubmitting = ref(false);
 let lastRequest;
@@ -171,19 +153,6 @@ const whatsappLink = computed(() => {
   return `https://wa.me/${settings.whatsapp_number}?text=${encodeURIComponent(message.join('\n'))}`;
 });
 
-const savedOrderMessage = computed(() => {
-  const order = savedOrder.value;
-  if (!order) return '';
-  return [
-    `${isDemo ? 'Pedido de prueba' : 'Pedido'} #${order.id} · ${order.customer}`,
-    ...order.items.map(item => `${item.quantity} × ${item.name}`),
-    `Total: $${order.total.toLocaleString('es-AR')}`,
-    order.pickup_at ? `Retiro ${formatPickup(order.pickup_at)} hs · ${order.payment}` : `Retiro · ${order.payment}`,
-    order.notes
-  ].filter(Boolean).join('\n');
-});
-
-const savedOrderWhatsApp = computed(() => `https://wa.me/${settings.whatsapp_number}?text=${encodeURIComponent(savedOrderMessage.value)}`);
 
 async function checkout() {
   if (isSubmitting.value || !paymentMethod.value || blockingMessage.value) return;
@@ -200,9 +169,13 @@ async function checkout() {
     const fingerprint = JSON.stringify(payload);
     if (lastRequest?.fingerprint !== fingerprint) lastRequest = { fingerprint, id: crypto.randomUUID() };
     const { data } = await api.post('/public/orders', { ...payload, request_id: lastRequest.id });
-    savedOrder.value = { ...data.data, pickup_at: data.data.pickup_at ?? payload.pickup_at };
+    const token = lastRequest.id;
+    rememberOrder(token, data.data.id);
     lastRequest = undefined;
     cartStore.clearCart();
+    // El cliente pasa a la página de su pedido, que se actualiza sola cuando la tienda lo marca listo.
+    cartDialog.value.close();
+    router.push({ name: 'order-tracking', params: { token } });
     customer.value = '';
     paymentMethod.value = '';
   } catch (error) {
@@ -220,7 +193,6 @@ watch(() => props.isOpen, isOpen => {
   if (isOpen && !cartDialog.value.open) cartDialog.value.showModal();
   if (!isOpen && cartDialog.value.open) cartDialog.value.close();
   if (!isOpen) {
-    savedOrder.value = null;
     orderError.value = '';
   }
 }, { flush: 'post' });

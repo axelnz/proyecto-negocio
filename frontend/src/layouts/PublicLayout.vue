@@ -19,6 +19,7 @@
         </div>
       </nav>
     </header>
+    <ActiveOrderBanner />
 
     <main class="mx-auto w-full max-w-7xl flex-1 px-4 py-4 sm:px-6 sm:py-7 lg:px-8">
       <p v-if="isDemo" class="mb-3 text-xs font-semibold text-primary-700">Demo · datos de prueba</p>
@@ -38,6 +39,7 @@ import api from '../services/api';
 import { isDemo } from '../services/demoMode';
 import { useAuthStore } from '../stores/auth';
 import { useCartStore } from '../stores/cart';
+import ActiveOrderBanner from '../components/public/ActiveOrderBanner.vue';
 
 const authStore = useAuthStore();
 const cartStore = useCartStore();
