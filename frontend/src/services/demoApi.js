@@ -63,7 +63,7 @@ function productData(database, product) {
     category_name: database.categories.find(entry => entry.id === product.category_id)?.name,
     brand_name: database.brands.find(entry => entry.id === product.brand_id)?.name,
     supplier_name: database.suppliers.find(entry => entry.id === product.supplier_id)?.name,
-    images: product.photo ? [{ url: product.photo }] : []
+    images: [product.photo, ...(product.extra_photos ?? [])].filter(Boolean).map(url => ({ url }))
   };
 }
 

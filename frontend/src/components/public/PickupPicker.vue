@@ -83,7 +83,7 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { MinusIcon, PlusIcon } from '@heroicons/vue/24/outline';
-import { formatTime, normalizeHours, slotDays } from '../../services/pickup';
+import { formatTime, rangesFor, slotDays } from '../../services/pickup';
 
 // v-model: fecha y hora de retiro (Date). Arranca en el primer horario posible, así el que no
 // toca nada ya tiene horario. − / + mueven de a 15 min y saltan lo cerrado; tocando la hora se escribe a mano.
@@ -136,7 +136,7 @@ function flash(text) {
 
 // Hilo: de la apertura al cierre del día.
 const dayRange = computed(() => {
-  const { ranges } = normalizeHours(props.hours);
+  const ranges = rangesFor(props.hours, selected.value.getDay());
   return { ranges, start: ranges[0]?.from ?? 0, end: ranges.at(-1)?.to ?? 1440 };
 });
 const toPercent = minutes => ((minutes - dayRange.value.start) / (dayRange.value.end - dayRange.value.start)) * 100;

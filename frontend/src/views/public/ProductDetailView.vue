@@ -7,10 +7,7 @@
     <p v-if="isLoading" role="status" class="py-10 text-gray-600">Cargando producto…</p>
 
     <div v-else-if="product" class="grid items-start gap-5 md:grid-cols-2 md:gap-10">
-      <div class="grid aspect-[5/4] max-h-96 place-items-center overflow-hidden rounded-[2rem] border border-gray-100 bg-white shadow-xl sm:rounded-[3rem] p-4 md:aspect-square">
-        <img v-if="product.images?.[0]?.url" :src="product.images[0].url" :alt="product.name" class="h-full min-h-0 w-full object-contain" />
-        <PhotoIcon v-else class="h-11 w-11 text-gray-400" aria-hidden="true" />
-      </div>
+      <PhotoCarousel :images="product.images ?? []" :name="product.name" />
 
       <div class="min-w-0 space-y-4">
         <div class="space-y-1.5">
@@ -35,11 +32,12 @@
 <script setup>
 import { computed, inject, ref, watch, watchEffect } from 'vue';
 import { useRoute } from 'vue-router';
-import { ArrowLeftIcon, PhotoIcon } from '@heroicons/vue/24/outline';
+import { ArrowLeftIcon } from '@heroicons/vue/24/outline';
 import api from '../../services/api';
 import { useCartStore } from '../../stores/cart';
 import { isAvailable, isLowStock } from '../../services/stock';
 import CartStepper from '../../components/public/CartStepper.vue';
+import PhotoCarousel from '../../components/public/PhotoCarousel.vue';
 
 const route = useRoute();
 const settings = inject('storeSettings');

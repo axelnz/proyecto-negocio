@@ -15,7 +15,7 @@ const resources = {
   products: [
     'name', 'category_id', 'brand_id', 'supplier_id', 'short_description', 'full_description',
     'price', 'stock_status', 'visible_en_web', 'destacado', 'en_promocion',
-    'custom_label', 'activo', 'photo'
+    'custom_label', 'activo', 'photo', 'extra_photos'
   ]
 };
 
@@ -42,7 +42,7 @@ function mapProduct(product) {
     brand_name: product.mont_brands?.name,
     supplier_name: product.mont_suppliers?.name,
     supplier_phone: product.mont_suppliers?.phone,
-    images: product.photo ? [{ url: product.photo }] : []
+    images: [product.photo, ...(product.extra_photos ?? [])].filter(Boolean).map(url => ({ url }))
   };
 }
 

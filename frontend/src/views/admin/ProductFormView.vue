@@ -46,14 +46,31 @@
       </label>
 
       <div v-if="savesOrders">
-        <label class="block">
-          <span class="field-label">{{ isDemo ? 'Foto de prueba' : 'Foto del producto' }}</span>
-          <input type="file" accept="image/jpeg,image/png,image/webp" class="product-field text-sm" @change="loadPhoto" />
-        </label>
-        <div v-if="photo" class="mt-2 flex items-center gap-2">
-          <img :src="photo" alt="Foto del producto" class="h-16 w-16 rounded-lg border border-gray-200 object-contain" />
-          <button type="button" class="min-h-11 px-2 text-sm font-semibold text-primary-700 underline" @click="photo = ''">Quitar foto</button>
-        </div>
+        <p class="field-label">Fotos <span class="font-normal text-gray-600">(hasta {{ MAX_PHOTOS }} · la primera es la del catálogo)</span></p>
+        <ul class="mt-1 grid grid-cols-3 gap-2">
+          <li v-for="(image, index) in photos" :key="image.slice(-24)" class="relative">
+            <img :src="image" :alt="`Foto ${index + 1}`" class="aspect-square w-full rounded-xl border border-gray-200 bg-white object-contain" />
+            <span v-if="index === 0" class="absolute left-1.5 top-1.5 rounded-md bg-primary-600 px-1.5 py-0.5 text-[11px] font-semibold text-white">Principal</span>
+            <div class="mt-1 flex justify-between">
+              <button v-if="index > 0" type="button" :aria-label="`Mover foto ${index + 1} antes`"
+                class="grid h-9 w-9 place-items-center rounded-lg text-gray-600 hover:bg-gray-100" @click="movePhoto(index, -1)">
+                <ArrowLeftIcon class="h-4 w-4" aria-hidden="true" />
+              </button>
+              <span v-else></span>
+              <button type="button" :aria-label="`Quitar foto ${index + 1}`"
+                class="grid h-9 w-9 place-items-center rounded-lg text-gray-600 hover:bg-red-50 hover:text-red-700" @click="photos.splice(index, 1)">
+                <TrashIcon class="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+          </li>
+          <li v-if="photos.length < MAX_PHOTOS">
+            <label class="grid aspect-square w-full cursor-pointer place-items-center rounded-xl border-2 border-dashed border-gray-300 text-center text-sm font-semibold text-primary-700 hover:bg-primary-50"
+              :class="{ 'opacity-60': isReadingPhoto }">
+              <span><PlusIcon class="mx-auto h-6 w-6" aria-hidden="true" />{{ isReadingPhoto ? 'Cargando…' : 'Agregar foto' }}</span>
+              <input type="file" accept="image/jpeg,image/png,image/webp" class="sr-only" :disabled="isReadingPhoto" @change="loadPhoto" />
+            </label>
+          </li>
+        </ul>
       </div>
 
       <label class="check-field">
@@ -112,6 +129,7 @@ import api from '../../services/api';
 import { isDemo } from '../../services/demoMode';
 import { savesOrders } from '../../services/amplifyMode';
 import { STOCK_STATUSES } from '../../services/stock';
+import { ArrowLeftIcon, PlusIcon, TrashIcon } from '@heroicons/vue/24/outline';
 import QuickCreateModal from '../../components/admin/QuickCreateModal.vue';
 
 const route = useRoute();
@@ -120,7 +138,13 @@ const router = useRouter();
 const isEditing = ref(false);
 const isSaving = ref(false);
 const feedback = ref(null);
-const photo = ref('');
+// Fotos del producto: la primera es la principal (catálogo); las demás se ven en el detalle.
+const MAX_PHOTOS = 3;
+const photos = ref([]);
+function movePhoto(index, delta) {
+  const list = photos.value;
+  [list[index], list[index + delta]] = [list[index + delta], list[index]];
+}
 const isReadingPhoto = ref(false);
 
 // Colecciones para Selects
@@ -225,7 +249,7 @@ const loadProductData = async (targetId) => {
       form.custom_label = p.custom_label || '';
       form.short_description = p.short_description || '';
       form.activo = !!p.activo;
-      if (savesOrders) photo.value = p.photo || '';
+      if (savesOrders) photos.value = [p.photo, ...(p.extra_photos ?? [])].filter(Boolean);
    } catch (error) {
       showFeedback('error', 'No se pudo consultar el producto.');
    }
@@ -258,7 +282,7 @@ async function loadPhoto(event) {
     const image = canvas.toDataURL('image/jpeg', 0.72);
     const compressed = image.length <= 245760 ? image : canvas.toDataURL('image/jpeg', 0.45);
     if (compressed.length > 245760) throw new Error('La foto es demasiado grande.');
-    photo.value = compressed;
+    if (photos.value.length < MAX_PHOTOS) photos.value.push(compressed);
   } catch (error) {
     const message = error.message === 'La foto es demasiado grande.' ? error.message : 'Elegí una foto válida en JPG, PNG o WebP.';
     showFeedback('error', message);
@@ -276,7 +300,10 @@ const saveProduct = async () => {
 
    try {
       const payload = { ...form };
-      if (savesOrders) payload.photo = photo.value;
+      if (savesOrders) {
+        payload.photo = photos.value[0] ?? '';
+        payload.extra_photos = photos.value.slice(1);
+      }
       if (!payload.category_id) payload.category_id = null;
       if (!payload.brand_id) payload.brand_id = null;
       if (!payload.supplier_id) payload.supplier_id = null;

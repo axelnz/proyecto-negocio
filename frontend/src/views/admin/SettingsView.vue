@@ -24,34 +24,37 @@
 
       <SettingsSection v-if="savesOrders" title="Retiro y horario de atención" :icon="ClockIcon" :summary="describeHours(form.opening_hours)">
         <div>
-          <p class="text-sm font-semibold text-gray-700">Turnos</p>
-          <p class="text-sm text-gray-600">Los clientes eligen la hora de retiro dentro de estos horarios.</p>
-          <ul class="mt-2 space-y-2">
-            <li v-for="(range, index) in form.opening_hours.ranges" :key="index" class="flex flex-wrap items-center gap-2">
-              <label class="sr-only" :for="`from-${index}`">Desde</label>
-              <input :id="`from-${index}`" v-model="range.from" type="time" step="900" required class="min-h-11 rounded-lg border border-gray-300 px-2 tabular-nums" />
-              <span class="text-sm text-gray-600">a</span>
-              <label class="sr-only" :for="`to-${index}`">Hasta</label>
-              <input :id="`to-${index}`" v-model="range.to" type="time" step="900" required class="min-h-11 rounded-lg border border-gray-300 px-2 tabular-nums" />
-              <button v-if="form.opening_hours.ranges.length > 1" type="button" :aria-label="`Quitar turno ${index + 1}`"
-                class="grid h-11 w-11 place-items-center rounded-lg text-gray-500 hover:bg-gray-100" @click="form.opening_hours.ranges.splice(index, 1)">
-                <TrashIcon class="h-4 w-4" aria-hidden="true" />
-              </button>
+          <p class="text-sm text-gray-600">Los clientes eligen la hora de retiro dentro de estos horarios. Un día sin turnos queda cerrado.</p>
+          <ul class="mt-3 divide-y divide-gray-100 rounded-xl border border-gray-200">
+            <li v-for="day in WEEK_ORDER" :key="day" class="px-3 py-2.5">
+              <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span class="w-24 text-sm font-semibold text-gray-800">{{ DAY_NAMES[day] }}</span>
+                <label class="inline-flex cursor-pointer items-center gap-2 text-sm text-gray-700">
+                  <input type="checkbox" :checked="form.opening_hours.days[day].length > 0" class="h-5 w-5 accent-primary-600" @change="toggleOpen(day, $event.target.checked)" />
+                  {{ form.opening_hours.days[day].length ? 'Abre' : 'Cerrado' }}
+                </label>
+                <button v-if="form.opening_hours.days[day].length" type="button" class="ml-auto min-h-9 rounded-lg px-2 text-sm font-semibold text-primary-700 hover:bg-primary-50"
+                  @click="copyToAll(day)">Copiar a todos</button>
+              </div>
+              <ul v-if="form.opening_hours.days[day].length" class="mt-2 space-y-2">
+                <li v-for="(range, index) in form.opening_hours.days[day]" :key="index" class="flex flex-wrap items-center gap-2">
+                  <label class="sr-only" :for="`from-${day}-${index}`">Desde</label>
+                  <TimeSelect :id="`from-${day}-${index}`" v-model="range.from" />
+                  <span class="text-sm text-gray-600">a</span>
+                  <label class="sr-only" :for="`to-${day}-${index}`">Hasta</label>
+                  <TimeSelect :id="`to-${day}-${index}`" v-model="range.to" />
+                  <button v-if="form.opening_hours.days[day].length > 1" type="button" :aria-label="`Quitar turno ${index + 1} del ${DAY_NAMES[day]}`"
+                    class="grid h-11 w-11 place-items-center rounded-lg text-gray-500 hover:bg-gray-100" @click="form.opening_hours.days[day].splice(index, 1)">
+                    <TrashIcon class="h-4 w-4" aria-hidden="true" />
+                  </button>
+                  <button v-if="index === form.opening_hours.days[day].length - 1 && form.opening_hours.days[day].length < 3" type="button"
+                    class="min-h-11 rounded-lg px-2 text-sm font-semibold text-primary-700 hover:bg-primary-50" @click="addRange(day)">+ Turno</button>
+                </li>
+              </ul>
             </li>
           </ul>
-          <button v-if="form.opening_hours.ranges.length < 4" type="button" class="mt-2 min-h-11 rounded-lg px-2 text-sm font-semibold text-primary-700 hover:bg-primary-50"
-            @click="form.opening_hours.ranges.push({ from: '16:00', to: '20:00' })">+ Agregar turno</button>
+          <p v-if="copiedFrom !== null" role="status" class="mt-2 text-sm text-green-800">Copiado el horario del {{ DAY_NAMES[copiedFrom].toLowerCase() }} a todos los días.</p>
         </div>
-
-        <fieldset>
-          <legend class="text-sm font-semibold text-gray-700">Días que abre</legend>
-          <div class="mt-2 flex flex-wrap gap-1.5">
-            <button v-for="day in weekOrder" :key="day" type="button" :aria-pressed="!form.opening_hours.closed_days.includes(day)"
-              class="min-h-11 min-w-12 rounded-lg border px-2 text-sm font-semibold"
-              :class="form.opening_hours.closed_days.includes(day) ? 'border-gray-300 bg-white text-gray-500 line-through' : 'border-primary-600 bg-primary-50 text-primary-800'"
-              @click="toggleDay(day)">{{ DAY_NAMES[day].slice(0, 3) }}</button>
-          </div>
-        </fieldset>
 
         <label class="block text-sm font-semibold text-gray-700">
           Dónde se retira
@@ -110,8 +113,9 @@ import { computed, onMounted, ref } from 'vue';
 import { BanknotesIcon, BuildingStorefrontIcon, ClockIcon, ShoppingBagIcon, Squares2X2Icon, TrashIcon } from '@heroicons/vue/24/outline';
 import api from '../../services/api';
 import { savesOrders } from '../../services/amplifyMode';
-import { DAY_NAMES, DEFAULT_HOURS, describeHours } from '../../services/pickup';
+import { DAY_NAMES, WEEK_ORDER, describeHours, toDays } from '../../services/pickup';
 import SettingsSection from '../../components/admin/SettingsSection.vue';
+import TimeSelect from '../../components/admin/TimeSelect.vue';
 
 const isSaving = ref(false);
 const feedback = ref(null);
@@ -122,10 +126,9 @@ const form = ref({
    payment_methods: 'transferencia,efectivo',
    show_out_of_stock: true,
    order_tracking: false,
-   opening_hours: structuredClone(DEFAULT_HOURS)
+   opening_hours: { days: structuredClone(toDays(null)) }
 });
 
-const weekOrder = [1, 2, 3, 4, 5, 6, 0];
 const paymentOptions = [
    { value: 'transferencia', label: 'Transferencia' },
    { value: 'efectivo', label: 'Efectivo al retirar' }
@@ -133,17 +136,31 @@ const paymentOptions = [
 const paymentSummary = computed(() =>
    paymentOptions.filter(option => hasPaymentMethod(option.value)).map(option => option.label).join(' y ') || 'Ninguna habilitada');
 
-function toggleDay(day) {
-   const closed = form.value.opening_hours.closed_days;
-   form.value.opening_hours.closed_days = closed.includes(day) ? closed.filter(entry => entry !== day) : [...closed, day];
+const copiedFrom = ref(null);
+function toggleOpen(day, open) {
+   form.value.opening_hours.days[day] = open ? [{ from: '08:00', to: '20:00' }] : [];
+}
+function addRange(day) {
+   const ranges = form.value.opening_hours.days[day];
+   const last = ranges.at(-1)?.to ?? '08:00';
+   ranges.push({ from: last < '20:00' ? last : '20:00', to: last < '20:00' ? '21:00' : '22:00' });
+}
+function copyToAll(day) {
+   const source = form.value.opening_hours.days[day].map(range => ({ from: range.from, to: range.to }));
+   form.value.opening_hours.days = form.value.opening_hours.days.map(() => source.map(range => ({ ...range })));
+   copiedFrom.value = day;
+   setTimeout(() => { copiedFrom.value = null; }, 2500);
 }
 
 const hoursError = computed(() => {
    if (!savesOrders) return '';
-   const ranges = [...form.value.opening_hours.ranges].sort((a, b) => a.from.localeCompare(b.from));
-   if (ranges.some(range => !range.from || !range.to || range.from >= range.to)) return 'Revisá los turnos: cada uno tiene que terminar después de empezar.';
-   if (ranges.some((range, index) => index && range.from < ranges[index - 1].to)) return 'Hay turnos que se superponen.';
-   if (form.value.opening_hours.closed_days.length === 7) return 'Elegí al menos un día que abra.';
+   const days = form.value.opening_hours.days;
+   for (const day of WEEK_ORDER) {
+      const ranges = [...days[day]].sort((a, b) => a.from.localeCompare(b.from));
+      if (ranges.some(range => !range.from || !range.to || range.from >= range.to)) return `Revisá el ${DAY_NAMES[day].toLowerCase()}: cada turno tiene que terminar después de empezar.`;
+      if (ranges.some((range, index) => index && range.from < ranges[index - 1].to)) return `El ${DAY_NAMES[day].toLowerCase()} tiene turnos que se superponen.`;
+   }
+   if (days.every(ranges => !ranges.length)) return 'Elegí al menos un día que abra.';
    return '';
 });
 
@@ -152,7 +169,7 @@ const fetchSettings = async () => {
       const res = await api.get('/settings');
       if (res.data.data) {
          form.value = { ...form.value, ...res.data.data };
-         form.value.opening_hours = structuredClone(res.data.data.opening_hours ?? DEFAULT_HOURS);
+         form.value.opening_hours = { days: structuredClone(toDays(res.data.data.opening_hours)) };
       }
    } catch (error) {
       showFeedback('error', 'No se pudo cargar la configuración.');
