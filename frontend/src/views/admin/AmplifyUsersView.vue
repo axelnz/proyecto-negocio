@@ -7,17 +7,20 @@
     <ul v-else class="divide-y divide-gray-100 rounded-2xl border border-gray-200 bg-white">
       <li v-for="member in members" :key="member.id" class="flex flex-wrap items-center justify-between gap-3 p-4">
         <div class="min-w-0">
-          <p class="break-words font-semibold">{{ member.name }}</p>
+          <p class="break-words font-semibold">
+            {{ member.name }}
+            <span v-if="member.id === auth.user?.id" class="ml-1 rounded-md bg-gray-100 px-1.5 py-0.5 align-middle text-xs font-semibold text-gray-600">Tu cuenta</span>
+          </p>
           <p class="break-all text-sm text-gray-600">{{ member.email }}</p>
         </div>
 
         <div v-if="member.id === auth.user?.id" class="flex flex-wrap items-center gap-2">
-          <span class="rounded-lg bg-primary-50 px-2 py-1 text-sm font-semibold text-primary-700">{{ ROLE_LABELS[member.role] }} · Tu cuenta</span>
+          <p class="text-sm font-medium text-gray-600">Rol <span class="ml-1 rounded-lg bg-primary-50 px-2 py-1 font-semibold text-primary-700">{{ ROLE_LABELS[member.role] }}</span></p>
           <button type="button" class="min-h-11 rounded-lg border border-gray-300 px-3 text-sm font-semibold hover:bg-gray-100" @click="openPassword">
             Cambiar contraseña
           </button>
         </div>
-        <p v-else-if="member.role === 'goat' && !isGoat" class="text-sm font-semibold text-gray-600">GOAT</p>
+        <p v-else-if="member.role === 'goat' && !isGoat" class="text-sm font-medium text-gray-600">Rol <span class="ml-1 rounded-lg bg-primary-50 px-2 py-1 font-semibold text-primary-700">GOAT</span></p>
         <label v-else class="flex flex-wrap items-center gap-2 text-sm font-medium">
           Rol
           <select :value="member.role ?? ''" :disabled="saving" class="min-h-11 rounded-lg border border-gray-300 bg-white px-2" @change="changeRole(member, $event)">
