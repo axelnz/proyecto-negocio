@@ -4,6 +4,7 @@ import { demoUrl, isDemo } from '../services/demoMode'
 import { savesOrders, usesAmplify } from '../services/amplifyMode'
 
 import PublicLayout from '../layouts/PublicLayout.vue'
+import { canManageUsers } from '../services/roles';
 import AdminLayout from '../layouts/AdminLayout.vue'
 
 const router = createRouter({
@@ -37,7 +38,7 @@ const router = createRouter({
           component: usesAmplify ? () => import('../views/admin/AmplifyUsersView.vue') : () => import('../views/admin/UsersView.vue'),
           beforeEnter: (to, from, next) => {
              const authStore = useAuthStore()
-             if (authStore.user?.role !== 'admin') {
+             if (!canManageUsers(authStore.user?.role)) {
                 next({ name: 'admin-dashboard' })
              } else {
                 next()

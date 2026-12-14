@@ -76,6 +76,14 @@ export const useAuthStore = defineStore('auth', {
       }
     },
 
+    async changePassword(currentPassword, newPassword) {
+      const backend = await amplifyClient();
+      const { error } = await backend.auth.changePassword({ currentPassword, newPassword, revokeOtherSessions: true });
+      if (!error) return { success: true };
+      if (error.status === 401) return { success: false, error: 'La contraseña actual no es correcta.' };
+      return { success: false, error: 'No se pudo cambiar la contraseña. Usá al menos 12 caracteres.' };
+    },
+
     async logout() {
       if (usesAmplify) {
         const backend = await amplifyClient();

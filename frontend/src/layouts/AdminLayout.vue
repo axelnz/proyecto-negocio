@@ -43,6 +43,7 @@
 </template>
 
 <script setup>
+import { canManageUsers } from '../services/roles';
 import { computed, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { Bars3Icon } from '@heroicons/vue/24/outline';
@@ -63,7 +64,7 @@ const navigation = computed(() => [
   { to: '/admin/categories', label: 'Categorías' },
   { to: '/admin/brands', label: 'Marcas' },
   { to: '/admin/suppliers', label: 'Proveedores' },
-  ...(authStore.user?.role === 'admin' ? [{ to: '/admin/users', label: 'Usuarios' }] : []),
+  ...(canManageUsers(authStore.user?.role) ? [{ to: '/admin/users', label: 'Usuarios' }] : []),
   { to: '/admin/settings', label: 'Configuración' }
   ] : [])
 ]);
