@@ -215,6 +215,11 @@ function write(database, method, path, body) {
   if (method === 'post' && path === '/products') return upsertProduct(database, null, body);
   const productId = path.match(/^\/products\/(\d+)$/)?.[1];
   if (method === 'put' && productId) return upsertProduct(database, productId, body);
+  if (method === 'delete' && productId) {
+    const product = findEntry(database.products, productId);
+    database.products = database.products.filter(entry => entry !== product);
+    return { id: product.id };
+  }
   const thumbId = path.match(/^\/products\/(\d+)\/thumb$/)?.[1];
   if (method === 'patch' && thumbId) {
     const product = findEntry(database.products, thumbId);

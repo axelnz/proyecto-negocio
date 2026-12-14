@@ -65,6 +65,10 @@
             </div>
             <router-link :to="`/admin/products/${product.id}/edit`" :aria-label="`Editar ${product.name}`"
               class="inline-flex min-h-11 shrink-0 items-center rounded-lg border border-gray-300 px-2 text-sm font-semibold hover:bg-gray-100">Editar</router-link>
+            <button type="button" :aria-label="`Eliminar ${product.name}`" @click="productToDelete = product"
+              class="grid h-11 w-11 shrink-0 place-items-center rounded-lg border border-gray-300 text-red-700 hover:bg-red-50">
+              <TrashIcon class="h-5 w-5" aria-hidden="true" />
+            </button>
           </div>
           <div class="inline-flex gap-1" role="group" :aria-label="`Stock de ${product.name}`">
             <button v-for="status in STOCK_STATUSES" :key="status.value" type="button"
@@ -136,6 +140,11 @@
                 <router-link :to="`/admin/products/${product.id}/edit`" class="inline-flex items-center px-4 py-2 bg-gray-100 text-gray-700 rounded-xl font-bold text-xs hover:bg-indigo-600 hover:text-white transition shadow-sm border-b-2 border-gray-200 hover:border-indigo-700">
                    Editar
                 </router-link>
+                <button type="button" :aria-label="`Eliminar ${product.name}`" @click="productToDelete = product"
+                  title="Eliminar"
+                  class="inline-flex items-center rounded-xl border-b-2 border-gray-200 bg-gray-100 px-2.5 py-2 align-middle text-red-700 shadow-sm transition hover:border-red-800 hover:bg-red-700 hover:text-white">
+                  <TrashIcon class="h-4 w-4" aria-hidden="true" />
+                </button>
               </td>
             </tr>
           </tbody>
@@ -143,6 +152,8 @@
         </div>
       </div>
     </div>
+
+    <DeleteProductDialog :product="productToDelete" @close="productToDelete = null" @deleted="removeFromList" />
 
     <!-- Modal de Pedido -->
     <PurchaseOrderModal 
@@ -157,12 +168,13 @@
 import { ref, reactive, onMounted, computed } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import api from '../../services/api';
+import DeleteProductDialog from '../../components/admin/DeleteProductDialog.vue';
 import PurchaseOrderModal from '../../components/admin/PurchaseOrderModal.vue';
 import { STOCK_STATUSES } from '../../services/stock';
 import { matchesSearch } from '../../services/search';
 import { fillMissingThumbs } from '../../services/photos';
 import { savesOrders } from '../../services/amplifyMode';
-import { MagnifyingGlassIcon, PlusIcon } from '@heroicons/vue/24/outline';
+import { MagnifyingGlassIcon, PlusIcon, TrashIcon } from '@heroicons/vue/24/outline';
 
 const route = useRoute();
 const router = useRouter();
@@ -173,6 +185,7 @@ const isLoading = ref(true);
 const feedback = ref(null);
 const selectedIds = ref(new Set());
 const isOrderModalOpen = ref(false);
+const productToDelete = ref(null);
 
 const updatingRows = reactive({});
 
@@ -226,6 +239,13 @@ const setFilter = (id) => {
    if (id === activeFilter.value) return;
    router.replace({ query: id === 'all' ? {} : { filter: id } });
    selectedIds.value.clear();
+};
+
+const removeFromList = (id) => {
+   const { name } = products.value.find(p => p.id === id);
+   products.value = products.value.filter(p => p.id !== id);
+   selectedIds.value.delete(id);
+   showFeedback('success', `Eliminaste "${name}".`);
 };
 
 const fetchProducts = async () => {

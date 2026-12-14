@@ -69,6 +69,11 @@ async function requestResource(backend, method, resource, id, toggle, body) {
   if (values.photo_thumb === '') values.photo_thumb = null;
   if (method === 'post' && !id) return dataFrom(table().insert(values).select().single());
   if (method === 'put' && id) return dataFrom(table().update(values).eq('id', id).select().single());
+  if (method === 'delete' && id && !toggle && products) {
+    const rows = await dataFrom(table().delete().eq('id', id).select('id'));
+    if (!rows.length) throw requestError('Ese producto ya no existe. Actualizá la lista.', 404);
+    return rows[0];
+  }
   if (method === 'patch' && id && toggle && !products) {
     const row = await dataFrom(table().select('active').eq('id', id).single());
     return dataFrom(table().update({ active: !row.active }).eq('id', id).eq('active', row.active).select().single());
