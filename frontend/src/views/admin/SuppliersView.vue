@@ -97,6 +97,7 @@
 </template>
 
 <script setup>
+import { useBackCloses } from '../../services/adminBack';
 import { ref, reactive, onMounted } from 'vue';
 import api from '../../services/api';
 
@@ -127,6 +128,8 @@ const loadSuppliers = async () => {
       isLoading.value = false;
    }
 };
+
+useBackCloses(() => modal.isOpen, () => { modal.isOpen = false; });
 
 const openCreateModal = () => {
    modal.isEdit = false;

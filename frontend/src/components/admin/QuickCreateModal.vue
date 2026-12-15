@@ -49,6 +49,7 @@
 </template>
 
 <script setup>
+import { useBackCloses } from '../../services/adminBack';
 import { ref, watch, nextTick } from 'vue';
 import api from '../../services/api';
 
@@ -59,6 +60,7 @@ const props = defineProps({
 });
 
 const emit = defineEmits(['close', 'created']);
+useBackCloses(() => props.isOpen, () => close());
 
 const name = ref('');
 const isLoading = ref(false);

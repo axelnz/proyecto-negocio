@@ -47,7 +47,7 @@ const handleLogin = async () => {
     isLoading.value = false;
     
     if (res.success) {
-      router.push('/admin');
+      router.replace('/admin');
     } else {
       errorMessage.value = res.error;
     }

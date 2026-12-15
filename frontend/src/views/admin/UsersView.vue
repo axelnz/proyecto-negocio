@@ -112,6 +112,7 @@
 </template>
 
 <script setup>
+import { useBackCloses } from '../../services/adminBack';
 import { ref, onMounted, reactive, computed } from 'vue';
 import { useAuthStore } from '../../stores/auth';
 import api from '../../services/api';
@@ -125,6 +126,7 @@ const feedback = ref(null);
 
 // Modal state
 const isModalOpen = ref(false);
+useBackCloses(isModalOpen, () => closeModal());
 const isEditing = ref(false);
 const isSaving = ref(false);
 const form = reactive({ 

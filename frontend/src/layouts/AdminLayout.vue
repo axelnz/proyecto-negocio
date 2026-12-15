@@ -35,18 +35,35 @@
         </div>
       </main>
     </div>
+
+    <dialog ref="exitDialog" aria-labelledby="exit-title" class="m-auto w-[calc(100%-2rem)] max-w-sm rounded-2xl bg-white p-5 text-gray-900 shadow-xl backdrop:bg-black/50" @close="exitPrompt.open = false">
+      <h2 id="exit-title" class="text-lg font-bold">¿Salir del panel?</h2>
+      <p class="mt-2 text-sm text-gray-700">Tu sesión sigue abierta. Podés volver cuando quieras.</p>
+      <div class="mt-5 grid grid-cols-2 gap-2">
+        <button type="button" autofocus class="min-h-12 rounded-xl border border-gray-300 px-3 text-sm font-semibold text-gray-800 hover:bg-gray-50" @click="exitPrompt.open = false">Cancelar</button>
+        <button type="button" class="min-h-12 rounded-xl bg-primary-600 px-3 text-sm font-semibold text-white hover:bg-primary-700" @click="leavePanel">Salir</button>
+      </div>
+    </dialog>
   </div>
 </template>
 
 <script setup>
 import { adminSections } from '../services/adminNavigation';
-import { computed, onMounted, onUnmounted, ref, watchEffect } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch, watchEffect } from 'vue';
 import { useOrdersStore } from '../stores/orders';
 import { useRoute, useRouter } from 'vue-router';
 import { ArrowLeftIcon, ClipboardDocumentListIcon } from '@heroicons/vue/24/outline';
 import { useAuthStore } from '../stores/auth';
 import { isDemo } from '../services/demoMode';
 import { savesOrders } from '../services/amplifyMode';
+import { exitPrompt, leavePanel } from '../services/adminBack';
+
+const exitDialog = ref(null);
+watch(() => exitPrompt.open, open => {
+  const dialog = exitDialog.value;
+  if (open && !dialog.open) dialog.showModal();
+  else if (!open && dialog.open) dialog.close();
+});
 
 const router = useRouter();
 const route = useRoute();

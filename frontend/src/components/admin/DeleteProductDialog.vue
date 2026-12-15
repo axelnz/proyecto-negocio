@@ -13,6 +13,7 @@
 </template>
 
 <script setup>
+import { useBackCloses } from '../../services/adminBack';
 import { ref, watch } from 'vue';
 import api from '../../services/api';
 
@@ -23,6 +24,7 @@ const emit = defineEmits(['close', 'deleted']);
 const dialog = ref(null);
 const busy = ref(false);
 const error = ref('');
+useBackCloses(() => Boolean(props.product), () => dialog.value?.close());
 
 watch(() => props.product, product => {
   if (!product) return;

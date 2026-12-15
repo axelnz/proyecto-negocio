@@ -6,6 +6,7 @@ import { savesOrders, usesAmplify } from '../services/amplifyMode'
 import PublicLayout from '../layouts/PublicLayout.vue'
 import { canManageUsers } from '../services/roles';
 import AdminLayout from '../layouts/AdminLayout.vue'
+import { installAdminBack } from '../services/adminBack'
 
 const router = createRouter({
   history: createWebHistory(isDemo ? demoUrl : import.meta.env.BASE_URL),
@@ -69,5 +70,7 @@ router.beforeEach(async (to, from, next) => {
     next()
   }
 })
+
+installAdminBack(router)
 
 export default router

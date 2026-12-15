@@ -74,6 +74,7 @@
 </template>
 
 <script setup>
+import { useBackCloses } from '../../services/adminBack';
 import { computed, watch, ref } from 'vue';
 import { STOCK_STATUSES } from '../../services/stock';
 
@@ -85,6 +86,7 @@ const props = defineProps({
 });
 
 const emit = defineEmits(['close']);
+useBackCloses(() => props.isOpen, () => emit('close'));
 
 // Clonamos productos para mantener cantidades editables localmente
 const localItems = ref([]);
