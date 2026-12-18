@@ -112,6 +112,8 @@ function createOrder(database, values) {
 
   const whatsapp = String(values.whatsapp ?? '');
   if (whatsapp && !/^[1-9]\d{7,14}$/.test(whatsapp)) throw new DemoError('Revisá el número de WhatsApp.');
+  const customer = String(values.customer ?? '').trim().slice(0, 60);
+  if (customer.length < 2) throw new DemoError('Escribí tu nombre para el retiro.');
 
   const quantities = new Map();
   for (const item of values.items) {
@@ -134,7 +136,7 @@ function createOrder(database, values) {
     id: database.nextOrderId++,
     request_id: values.request_id,
     date: new Date().toISOString(),
-    customer: String(values.customer ?? '').trim().slice(0, 60) || 'Cliente de prueba',
+    customer,
     customer_whatsapp: whatsapp,
     pickup_at: values.pickup_at ?? null,
     notes: String(values.notes ?? '').trim().slice(0, 300),

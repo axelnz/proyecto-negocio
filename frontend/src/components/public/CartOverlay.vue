@@ -69,10 +69,18 @@
         </ul>
 
         <div v-if="savesOrders" class="mt-2 grid gap-3 border-t border-gray-200 py-3 text-sm font-semibold">
-          <label>
-            {{ isDemo ? 'Nombre de prueba' : 'Nombre para el retiro' }} <span class="font-normal text-gray-600">(opcional)</span>
-            <input v-model="customer" type="text" maxlength="60" :placeholder="isDemo ? 'Cliente de prueba' : ''" class="mt-1 min-h-11 w-full rounded-lg border border-gray-300 px-3 text-base font-normal" />
-          </label>
+          <div>
+            <label for="customer-name">Tu nombre para el retiro</label>
+            <input id="customer-name" ref="customerInput" v-model="customer" type="text" maxlength="60" autocomplete="name" enterkeyhint="done" required
+              :aria-invalid="nameError ? 'true' : 'false'" :aria-describedby="nameError ? 'customer-name-error' : 'customer-name-hint'"
+              :class="nameError ? 'border-red-600 bg-red-50 ring-1 ring-red-600' : 'border-gray-300'"
+              class="mt-1 min-h-11 w-full scroll-mt-4 rounded-lg border px-3 text-base font-normal focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-600/30"
+              @input="nameError = ''" />
+            <p v-if="nameError" id="customer-name-error" role="alert" class="mt-1.5 flex items-start gap-1.5 text-sm font-medium text-red-700">
+              <ExclamationCircleIcon class="mt-px h-5 w-5 shrink-0" aria-hidden="true" /> {{ nameError }}
+            </p>
+            <p v-else id="customer-name-hint" class="mt-1 text-xs font-normal text-gray-600">Con este nombre buscamos tu pedido cuando venís.</p>
+          </div>
         </div>
 
         <PickupPicker v-if="savesOrders" v-model="pickupAt" :hours="settings.opening_hours" />
@@ -132,7 +140,7 @@
 
 <script setup>
 import { computed, inject, ref, watch } from 'vue';
-import { MinusIcon, PlusIcon, XMarkIcon } from '@heroicons/vue/24/outline';
+import { ExclamationCircleIcon, MinusIcon, PlusIcon, XMarkIcon } from '@heroicons/vue/24/outline';
 import PickupPicker from './PickupPicker.vue';
 import { useRouter } from 'vue-router';
 import { rememberOrder } from '../../services/trackedOrders';
@@ -150,6 +158,8 @@ const settings = inject('storeSettings');
 const cartDialog = ref(null);
 const paymentMethod = ref('');
 const customer = ref('');
+const customerInput = ref(null);
+const nameError = ref('');
 const pickupAt = ref(null);
 const savedOrder = ref(null);
 const orderError = ref('');
@@ -184,6 +194,12 @@ const whatsappLink = computed(() => {
 
 async function checkout() {
   if (isSubmitting.value || !paymentMethod.value || blockingMessage.value) return;
+  if (customer.value.trim().length < 2) {
+    nameError.value = 'Escribí tu nombre para que sepamos de quién es el pedido.';
+    customerInput.value?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    customerInput.value?.focus({ preventScroll: true });
+    return;
+  }
   isSubmitting.value = true;
   orderError.value = '';
   try {
