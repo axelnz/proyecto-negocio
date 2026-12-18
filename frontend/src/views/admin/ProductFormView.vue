@@ -13,14 +13,14 @@
         <input v-model="form.name" type="text" required class="product-field" placeholder="Ej: Coca-Cola 1.5L" />
       </label>
 
-      <div class="grid grid-cols-2 gap-3">
-        <label class="min-w-0">
-          <span class="field-label">Precio ($)</span>
-          <input v-model.number="form.price" type="number" inputmode="decimal" step="0.01" min="0" required class="product-field" />
-        </label>
+      <div class="grid grid-cols-2 items-end gap-3">
         <label v-if="previewFeatures" class="min-w-0">
           <span class="field-label">Precio anterior <span class="font-normal text-gray-600">(oferta)</span></span>
           <input v-model.number="form.previous_price" type="number" inputmode="decimal" step="0.01" min="0" placeholder="Opcional" class="product-field" aria-describedby="previous-price-hint" />
+        </label>
+        <label class="min-w-0">
+          <span class="field-label">Precio ($)</span>
+          <input v-model.number="form.price" type="number" inputmode="decimal" step="0.01" min="0" required class="product-field" />
         </label>
       </div>
       <p v-if="previewFeatures && hasPreviousPrice" id="previous-price-hint" class="-mt-2 rounded-lg px-3 py-2 text-sm"
@@ -65,7 +65,14 @@
       </label>
 
       <div v-if="previewFeatures">
-        <label for="new-option" class="field-label">Sabores para elegir <span class="font-normal text-gray-600">(opcional)</span></label>
+        <div class="relative mb-1 flex items-center gap-1">
+          <label for="new-option" class="text-sm font-semibold">Sabores para elegir <span class="font-normal text-gray-600">(opcional)</span></label>
+          <InfoTip id="options-help" label="Sabores para elegir">
+            Para productos que vienen en varios sabores, como alfajores o galletitas. Cargá cada sabor acá:
+            en la tienda, el cliente tiene que elegir uno antes de agregarlo al carrito, y en el pedido ves qué sabor pidió.
+            Si lo dejás vacío, el producto se vende como siempre.
+          </InfoTip>
+        </div>
         <ul v-if="form.options.length" class="mb-2 flex flex-wrap gap-2" aria-label="Sabores cargados">
           <li v-for="(option, index) in form.options" :key="option" class="inline-flex min-h-11 items-center gap-1 rounded-xl border border-primary-200 bg-primary-50 pl-3 text-sm font-semibold text-primary-900">
             {{ option }}
@@ -169,6 +176,7 @@ import { discountOf, MAX_OPTIONS, previewFeatures, SALE_UNITS } from '../../serv
 import { compressPhoto, createThumb } from '../../services/photos';
 import { ArrowLeftIcon, PlusIcon, TrashIcon, XMarkIcon } from '@heroicons/vue/24/outline';
 import QuickCreateModal from '../../components/admin/QuickCreateModal.vue';
+import InfoTip from '../../components/admin/InfoTip.vue';
 
 const route = useRoute();
 const router = useRouter();
