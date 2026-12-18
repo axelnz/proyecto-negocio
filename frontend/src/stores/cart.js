@@ -1,13 +1,17 @@
 import { defineStore } from 'pinia';
 import { storageKey } from '../services/demoMode';
 import { cartLimit } from '../services/stock';
+import { unitOf } from '../services/preview';
 
 const cartKey = storageKey('cart_items');
+
+// Cada renglón del carrito es un producto, o un producto con su sabor si tiene opciones.
+export const lineKey = (productId, option) => (option ? `${productId}|${option}` : productId);
 
 function readItems() {
   try {
     const items = JSON.parse(localStorage.getItem(cartKey));
-    return Array.isArray(items) ? items : [];
+    return Array.isArray(items) ? items.map(item => ({ ...item, key: item.key ?? item.id })) : [];
   } catch {
     return [];
   }
@@ -20,30 +24,32 @@ export const useCartStore = defineStore('cart', {
   }),
 
   getters: {
-    totalCount: state => state.items.reduce((total, item) => total + item.quantity, 0),
+    // Lo que se vende por litro cuenta como un producto, no como N litros.
+    totalCount: state => state.items.reduce((total, item) => total + (item.unit === 'litro' ? 1 : item.quantity), 0),
     totalAmount: state => state.items.reduce((total, item) => total + item.price * item.quantity, 0),
     isProductInCart: state => productId => state.items.some(item => item.id === productId),
-    getItemQuantity: state => productId => state.items.find(item => item.id === productId)?.quantity ?? 0
+    getItemQuantity: state => key => state.items.find(item => item.key === key)?.quantity ?? 0,
+    // El tope de unidades es por producto, sumando todos sus sabores.
+    productQuantity: state => productId => state.items.reduce((total, item) => total + (item.id === productId ? item.quantity : 0), 0)
   },
 
   actions: {
-    addItem(product) {
+    addItem(product, option = null) {
       const availableStock = cartLimit(product);
       if (!(availableStock > 0)) return;
 
-      const item = this.items.find(item => item.id === product.id);
+      const key = lineKey(product.id, option);
+      const canAdd = this.productQuantity(product.id) < availableStock;
+      const item = this.items.find(item => item.key === key);
       if (item) {
         item.availableStock = availableStock;
         item.price = product.price;
-        if (item.quantity < availableStock) item.quantity++;
-      } else {
-        this.items.push({
-          id: product.id,
-          name: product.name,
-          price: product.price,
-          quantity: 1,
-          availableStock
-        });
+        if (canAdd) item.quantity++;
+      } else if (canAdd) {
+        const line = { key, id: product.id, name: product.name, price: product.price, quantity: 1, availableStock };
+        if (option) line.option = option;
+        if (unitOf(product) !== 'unidad') line.unit = unitOf(product);
+        this.items.push(line);
       }
       this.saveToStorage();
     },
@@ -64,20 +70,20 @@ export const useCartStore = defineStore('cart', {
       this.saveToStorage();
     },
 
-    removeItem(productId) {
-      this.items = this.items.filter(item => item.id !== productId);
+    removeItem(key) {
+      this.items = this.items.filter(item => item.key !== key);
       this.saveToStorage();
     },
 
-    updateQuantity(productId, delta) {
-      const item = this.items.find(item => item.id === productId);
+    updateQuantity(key, delta) {
+      const item = this.items.find(item => item.key === key);
       if (!item) return;
 
       const quantity = item.quantity + delta;
-      if (delta > 0 && (item.availableStock == null || quantity > item.availableStock)) return;
+      if (delta > 0 && (item.availableStock == null || this.productQuantity(item.id) + delta > item.availableStock)) return;
 
       if (quantity <= 0) {
-        this.removeItem(productId);
+        this.removeItem(key);
       } else {
         item.quantity = quantity;
         this.saveToStorage();

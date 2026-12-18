@@ -18,7 +18,26 @@
           <span class="field-label">Precio ($)</span>
           <input v-model.number="form.price" type="number" inputmode="decimal" step="0.01" min="0" required class="product-field" />
         </label>
+        <label v-if="previewFeatures" class="min-w-0">
+          <span class="field-label">Precio anterior <span class="font-normal text-gray-600">(oferta)</span></span>
+          <input v-model.number="form.previous_price" type="number" inputmode="decimal" step="0.01" min="0" placeholder="Opcional" class="product-field" aria-describedby="previous-price-hint" />
+        </label>
       </div>
+      <p v-if="previewFeatures && hasPreviousPrice" id="previous-price-hint" class="-mt-2 rounded-lg px-3 py-2 text-sm"
+        :class="formDiscount ? 'bg-green-50 text-green-900' : 'bg-amber-50 text-amber-900'">
+        <template v-if="formDiscount">En la tienda se ve <strong>${{ Number(form.price).toLocaleString('es-AR') }}</strong> <s>${{ Number(form.previous_price).toLocaleString('es-AR') }}</s> <strong>−{{ formDiscount.percent }}%</strong> y queda en Ofertas.</template>
+        <template v-else>Tiene que ser mayor al precio para que se vea la rebaja.</template>
+      </p>
+
+      <fieldset v-if="previewFeatures">
+        <legend class="field-label">Se vende por</legend>
+        <div class="grid grid-cols-2 gap-2">
+          <button v-for="unit in SALE_UNITS" :key="unit.value" type="button" :aria-pressed="form.sale_unit === unit.value"
+            :class="form.sale_unit === unit.value ? 'border-primary-600 bg-primary-600 text-white' : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50'"
+            class="min-h-11 rounded-lg border px-2 text-sm font-semibold" @click="form.sale_unit = unit.value">{{ unit.label }}</button>
+        </div>
+        <p v-if="form.sale_unit === 'litro'" class="mt-1 text-xs text-gray-600">El precio es por litro y el cliente elige cuántos litros (hasta {{ MAX_PER_PRODUCT }}).</p>
+      </fieldset>
 
       <fieldset>
         <legend class="field-label">Stock</legend>
@@ -44,6 +63,23 @@
         <span class="field-label">Descripción <span class="font-normal text-gray-600">(opcional)</span></span>
         <textarea v-model="form.short_description" rows="2" class="product-field"></textarea>
       </label>
+
+      <div v-if="previewFeatures">
+        <label for="new-option" class="field-label">Sabores para elegir <span class="font-normal text-gray-600">(opcional)</span></label>
+        <ul v-if="form.options.length" class="mb-2 flex flex-wrap gap-2" aria-label="Sabores cargados">
+          <li v-for="(option, index) in form.options" :key="option" class="inline-flex min-h-11 items-center gap-1 rounded-xl border border-primary-200 bg-primary-50 pl-3 text-sm font-semibold text-primary-900">
+            {{ option }}
+            <button type="button" :aria-label="`Quitar ${option}`" class="grid h-11 w-10 place-items-center rounded-xl text-primary-700 hover:bg-primary-100" @click="form.options.splice(index, 1)">
+              <XMarkIcon class="h-4 w-4" aria-hidden="true" />
+            </button>
+          </li>
+        </ul>
+        <div v-if="form.options.length < MAX_OPTIONS" class="flex gap-2">
+          <input id="new-option" v-model="newOption" type="text" maxlength="30" enterkeyhint="done" placeholder="Ej: Chocolate" class="product-field" aria-describedby="options-hint" @keydown.enter.prevent="addOption" />
+          <button type="button" class="min-h-11 shrink-0 rounded-lg border border-primary-600 px-4 text-sm font-semibold text-primary-700 hover:bg-primary-50" @click="addOption">Agregar</button>
+        </div>
+        <p id="options-hint" class="mt-1 text-xs text-gray-600">{{ optionHint || 'Si cargás sabores, el cliente elige uno antes de agregarlo al carrito.' }}</p>
+      </div>
 
       <div v-if="savesOrders">
         <p class="field-label">Fotos <span class="font-normal text-gray-600">(hasta {{ MAX_PHOTOS }} · la primera es la del catálogo)</span></p>
@@ -123,14 +159,15 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted } from 'vue';
+import { computed, ref, reactive, onMounted, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import api from '../../services/api';
 import { isDemo } from '../../services/demoMode';
 import { savesOrders } from '../../services/amplifyMode';
-import { STOCK_STATUSES } from '../../services/stock';
+import { MAX_PER_PRODUCT, STOCK_STATUSES } from '../../services/stock';
+import { discountOf, MAX_OPTIONS, previewFeatures, SALE_UNITS } from '../../services/preview';
 import { compressPhoto, createThumb } from '../../services/photos';
-import { ArrowLeftIcon, PlusIcon, TrashIcon } from '@heroicons/vue/24/outline';
+import { ArrowLeftIcon, PlusIcon, TrashIcon, XMarkIcon } from '@heroicons/vue/24/outline';
 import QuickCreateModal from '../../components/admin/QuickCreateModal.vue';
 
 const route = useRoute();
@@ -175,8 +212,30 @@ const form = reactive({
    en_promocion: false,
    custom_label: '',
    short_description: '',
-   activo: true
+   activo: true,
+   // Mejoras en prueba (solo demo): en producción estos campos no se mandan.
+   ...(previewFeatures && { previous_price: '', sale_unit: 'unidad', options: [] })
 });
+
+const newOption = ref('');
+const optionHint = ref('');
+const hasPreviousPrice = computed(() => form.previous_price !== '' && form.previous_price != null);
+const formDiscount = computed(() => discountOf(form));
+
+// Con precio anterior mayor, el producto pasa solo a Ofertas.
+watch(formDiscount, discount => { if (discount) form.en_promocion = true; });
+
+function addOption() {
+  const option = newOption.value.trim().replace(/\s+/g, ' ');
+  optionHint.value = '';
+  if (!option) return;
+  if (form.options.some(entry => entry.toLowerCase() === option.toLowerCase())) {
+    optionHint.value = `"${option}" ya está cargado.`;
+    return;
+  }
+  form.options.push(option);
+  newOption.value = '';
+}
 
 const loadSelects = async () => {
    try {
@@ -250,6 +309,11 @@ const loadProductData = async (targetId) => {
       form.custom_label = p.custom_label || '';
       form.short_description = p.short_description || '';
       form.activo = !!p.activo;
+      if (previewFeatures) {
+        form.previous_price = p.previous_price ?? '';
+        form.sale_unit = p.sale_unit === 'litro' ? 'litro' : 'unidad';
+        form.options = Array.isArray(p.options) ? [...p.options] : [];
+      }
       if (savesOrders) photos.value = [p.photo, ...(p.extra_photos ?? [])].filter(Boolean);
    } catch (error) {
       showFeedback('error', 'No se pudo consultar el producto.');
@@ -291,11 +355,16 @@ const saveProduct = async () => {
    feedback.value = null;
 
    try {
+      if (previewFeatures && newOption.value.trim()) addOption();
       const payload = { ...form };
       if (savesOrders) {
         payload.photo = photos.value[0] ?? '';
         payload.photo_thumb = await createThumb(payload.photo);
         payload.extra_photos = photos.value.slice(1);
+      }
+      if (previewFeatures) {
+        payload.previous_price = hasPreviousPrice.value ? Number(form.previous_price) : null;
+        payload.options = [...form.options];
       }
       if (!payload.category_id) payload.category_id = null;
       if (!payload.brand_id) payload.brand_id = null;

@@ -27,8 +27,8 @@
           <p v-if="pickupDetails" class="whitespace-pre-line break-words text-sm">{{ pickupDetails }}</p>
         </div>
         <ul class="divide-y divide-gray-100 text-sm">
-          <li v-for="item in savedOrder.items" :key="item.id" class="flex justify-between gap-3 py-2">
-            <span class="min-w-0 break-words">{{ item.quantity }} × {{ item.name }}</span>
+          <li v-for="item in savedOrder.items" :key="lineKey(item.id, item.option)" class="flex justify-between gap-3 py-2">
+            <span class="min-w-0 break-words">{{ itemLine(item) }}</span>
             <span class="shrink-0 tabular-nums text-gray-700">${{ (item.price * item.quantity).toLocaleString('es-AR') }}</span>
           </li>
         </ul>
@@ -44,24 +44,25 @@
 
       <div v-else-if="cartStore.items.length" class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 sm:px-6">
         <ul class="divide-y divide-gray-200">
-          <li v-for="item in cartStore.items" :key="item.id" class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-3">
+          <li v-for="item in cartStore.items" :key="item.key" class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-3">
             <div class="min-w-0 flex-1 basis-28">
               <p class="break-words text-sm font-black italic">{{ item.name }}</p>
+              <p v-if="item.option" class="text-sm font-semibold text-primary-700">{{ item.option }}</p>
               <p class="text-sm tabular-nums text-gray-700">${{ (item.price * item.quantity).toLocaleString('es-AR') }}</p>
               <p v-if="item.availableStock === 0" class="mt-1 text-xs text-red-700">Agotado</p>
               <p v-else-if="item.availableStock != null && item.quantity > item.availableStock" class="mt-1 text-xs text-red-700">Disponibles: {{ item.availableStock }}</p>
             </div>
             <div class="flex items-center gap-1">
-              <button type="button" :aria-label="item.quantity === 1 ? `Quitar ${item.name}` : `Restar una unidad de ${item.name}`"
+              <button type="button" :aria-label="item.quantity === 1 ? `Quitar ${lineName(item)}` : `Restar ${item.unit === 'litro' ? 'un litro' : 'una unidad'} de ${lineName(item)}`"
                 class="grid h-11 w-11 place-items-center rounded-lg border border-gray-300 hover:bg-gray-100"
-                @click="cartStore.updateQuantity(item.id, -1)">
+                @click="cartStore.updateQuantity(item.key, -1)">
                 <MinusIcon class="h-4 w-4" aria-hidden="true" />
               </button>
-              <span class="min-w-5 text-center text-sm tabular-nums">{{ item.quantity }}</span>
-              <button type="button" :aria-label="`Sumar una unidad de ${item.name}`"
-                :disabled="item.availableStock == null || item.quantity >= item.availableStock"
+              <span class="min-w-5 whitespace-nowrap text-center text-sm tabular-nums">{{ formatQuantity(item.quantity, item.unit) }}</span>
+              <button type="button" :aria-label="`Sumar ${item.unit === 'litro' ? 'un litro' : 'una unidad'} de ${lineName(item)}`"
+                :disabled="item.availableStock == null || cartStore.productQuantity(item.id) >= item.availableStock"
                 class="grid h-11 w-11 place-items-center rounded-lg border border-gray-300 hover:bg-gray-100 disabled:bg-gray-100 disabled:text-gray-400"
-                @click="cartStore.updateQuantity(item.id, 1)">
+                @click="cartStore.updateQuantity(item.key, 1)">
                 <PlusIcon class="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
@@ -145,7 +146,8 @@ import PickupPicker from './PickupPicker.vue';
 import { useRouter } from 'vue-router';
 import { rememberOrder } from '../../services/trackedOrders';
 import { formatPickup } from '../../services/pickup';
-import { useCartStore } from '../../stores/cart';
+import { lineKey, useCartStore } from '../../stores/cart';
+import { formatQuantity, itemLine } from '../../services/preview';
 import api from '../../services/api';
 import { isDemo } from '../../services/demoMode';
 import { savesOrders } from '../../services/amplifyMode';
@@ -167,6 +169,8 @@ const copyState = ref('');
 const isSubmitting = ref(false);
 let lastRequest;
 
+const lineName = item => (item.option ? `${item.name}, ${item.option}` : item.name);
+
 const acceptedPayments = computed(() => (settings.payment_methods ?? 'transferencia,efectivo').split(',').filter(Boolean));
 const pickupDetails = computed(() => settings.pickup_details ? `Retiro en ${settings.pickup_details}` : '');
 const blockingMessage = computed(() => {
@@ -178,7 +182,7 @@ const blockingMessage = computed(() => {
 });
 
 const whatsappLink = computed(() => {
-  const lines = cartStore.items.map(item => `• ${item.quantity} × ${item.name}`);
+  const lines = cartStore.items.map(item => `• ${itemLine(item)}`);
   const message = [
     `Hola, quiero hacer un pedido en ${settings.business_name}.`,
     '',
@@ -204,7 +208,7 @@ async function checkout() {
   orderError.value = '';
   try {
     const payload = {
-      items: cartStore.items.map(({ id, quantity }) => ({ id, quantity })),
+      items: cartStore.items.map(({ id, quantity, option }) => (option ? { id, quantity, option } : { id, quantity })),
       customer: customer.value,
       payment: paymentMethod.value,
       notes: cartStore.observations,
@@ -253,7 +257,7 @@ async function copyOrder() {
   const order = savedOrder.value;
   const text = [
     `${settings.business_name} · Pedido #${order.id}`,
-    ...order.items.map(item => `${item.quantity} × ${item.name}`),
+    ...order.items.map(itemLine),
     `Total: $${Number(order.total).toLocaleString('es-AR')} · ${order.payment}`,
     order.pickup_at && `Retiro: ${formatPickup(order.pickup_at)} hs`
   ].filter(Boolean).join('\n');
