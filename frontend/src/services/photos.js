@@ -2,6 +2,8 @@ import api from './api';
 
 // Fotos de productos, siempre en JPEG. La normal se ve en el detalle; la miniatura, en el catálogo.
 const PHOTO = { side: 800, maxLength: 245760, qualities: [0.72, 0.45] };
+// La de cada sabor: puede haber hasta 30 en un producto.
+const OPTION_PHOTO = { side: 500, maxLength: 81920, qualities: [0.75, 0.5, 0.35] };
 const THUMB = { side: 400, maxLength: 61440, qualities: [0.7, 0.5, 0.35] };
 
 // Devuelve la imagen como data URL, o '' si ni con la calidad más baja entra en el límite.
@@ -23,6 +25,7 @@ function toJpeg(source, width, height, { side, maxLength, qualities }) {
 }
 
 export const compressPhoto = bitmap => toJpeg(bitmap, bitmap.width, bitmap.height, PHOTO);
+export const compressOptionPhoto = bitmap => toJpeg(bitmap, bitmap.width, bitmap.height, OPTION_PHOTO);
 
 // Sin miniatura el catálogo usa la foto normal, así que un fallo acá no impide guardar el producto.
 export async function createThumb(photo) {

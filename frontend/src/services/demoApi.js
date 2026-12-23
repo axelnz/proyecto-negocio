@@ -37,8 +37,21 @@ function upgrade(database) {
   const version = database.previewVersion ?? 0;
   if (version < 1) addExtrasExamples(database);
   if (version < 2) addIceCreamExamples(database);
-  database.previewVersion = 2;
+  if (version < 3) addOptionPhotosExample(database);
+  database.previewVersion = 3;
   return database;
+}
+
+// Una foto por sabor: al tocar "Ananá" se ve ese sobre.
+function addOptionPhotosExample(database) {
+  const options = ['Ananá', 'Mix Frutal', 'Naranja', 'Limón', 'Manzana', 'Naranja Banana', 'Pera', 'Naranja Durazno', 'Naranja Mango'];
+  const file = name => `${import.meta.env.BASE_URL}demo-fotos/${name}.jpg`;
+  database.products.push({
+    id: Math.max(0, ...database.products.map(product => product.id)) + 1, name: 'Jugo Rinde 2', price: 700,
+    category_id: database.categories.find(entry => entry.name === 'Bebidas')?.id ?? null,
+    options, photo: file('rinde2'), option_photos: Object.fromEntries(options.map((option, index) => [option, file(`rinde2-0${index + 1}`)])),
+    stock_status: 'normal', activo: true, visible_en_web: true
+  });
 }
 
 // Varios sabores por producto, con un máximo distinto según el tamaño.
@@ -110,7 +123,7 @@ function productData(database, product) {
 
 // Como en la base: el catálogo manda solo la miniatura de la foto principal.
 function catalogData(database, product) {
-  const { photo, photo_thumb, extra_photos, ...data } = productData(database, product);
+  const { photo, photo_thumb, extra_photos, option_photos, ...data } = productData(database, product);
   return { ...data, images: photo ? [{ url: photo_thumb || photo }] : [] };
 }
 
@@ -265,7 +278,16 @@ function list(database, path) {
   if (productId) {
     const product = findEntry(database.products, productId);
     if (isPublic && !publicProduct(product)) throw new DemoError('Producto no disponible.', 404);
-    return productData(database, product);
+    if (!isPublic) return productData(database, product);
+    const { option_photos, ...data } = productData(database, product);
+    return { ...data, photo_options: (product.options ?? []).filter(option => option_photos?.[option]) };
+  }
+
+  const [, photoId, option] = path.match(/^\/public\/products\/(\d+)\/option-photo\/(.+)$/) ?? [];
+  if (photoId) {
+    const photo = findEntry(database.products, photoId).option_photos?.[decodeURIComponent(option)];
+    if (!photo) throw new DemoError('Ese sabor no tiene foto.', 404);
+    return photo;
   }
 
   const collection = path.slice(1);

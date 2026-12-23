@@ -39,6 +39,8 @@ defineProps({
   name: { type: String, default: '' }
 });
 
+defineExpose({ go });
+
 const track = ref(null);
 const current = ref(0);
 
