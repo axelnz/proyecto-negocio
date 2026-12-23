@@ -147,7 +147,7 @@ import PickupPicker from './PickupPicker.vue';
 import { useRouter } from 'vue-router';
 import { rememberOrder } from '../../services/trackedOrders';
 import { formatPickup } from '../../services/pickup';
-import { lineKey, useCartStore } from '../../stores/cart';
+import { chosenOptions, lineKey, useCartStore } from '../../stores/cart';
 import { formatQuantity, itemLine } from '../../services/productExtras';
 import api from '../../services/api';
 import { isDemo } from '../../services/demoMode';
@@ -210,7 +210,7 @@ async function checkout() {
   orderError.value = '';
   try {
     const payload = {
-      items: cartStore.items.map(({ id, quantity, option }) => (option ? { id, quantity, option } : { id, quantity })),
+      items: cartStore.items.map(item => ({ id: item.id, quantity: item.quantity, ...(item.option && { options: chosenOptions(item) }) })),
       customer: customer.value,
       payment: paymentMethod.value,
       notes: cartStore.observations,

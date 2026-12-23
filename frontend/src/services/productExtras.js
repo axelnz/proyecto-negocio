@@ -1,11 +1,13 @@
 // Precio anterior, sabores para elegir y venta por litro.
-// Los límites también se controlan en la base (migrations/20261222120000_offers_options_units.sql).
+// Los límites también se controlan en la base (migrations/20261222230000_multiple_options.sql).
 export const SALE_UNITS = [
   { value: 'unidad', label: 'Unidad' },
   { value: 'litro', label: 'Litro' }
 ];
 
-export const MAX_OPTIONS = 10;
+// Sabores que se pueden cargar en un producto, y cuántos puede dejar elegir como mucho.
+export const MAX_OPTIONS = 30;
+export const MAX_CHOICES = 10;
 
 export const unitOf = product => (product?.sale_unit === 'litro' ? 'litro' : 'unidad');
 
@@ -13,6 +15,13 @@ export const unitOf = product => (product?.sale_unit === 'litro' ? 'litro' : 'un
 export const formatQuantity = (quantity, unit) => (unit === 'litro' ? `${quantity} L` : String(quantity));
 
 export const optionsOf = product => (Array.isArray(product?.options) ? product.options : []);
+
+// Cuántos sabores puede elegir el cliente (1 en casi todo; 3 en 1/4 de helado, por ejemplo).
+export const maxOptionsOf = product => Math.min(Math.max(1, Number(product?.max_options) || 1), Math.max(1, optionsOf(product).length));
+
+// Sabores elegidos en el orden de la tienda: "Limón + Chocolate" y "Chocolate + Limón" son lo mismo.
+export const sortOptions = (product, chosen) => optionsOf(product).filter(option => chosen.includes(option));
+export const optionLabel = chosen => chosen.join(', ');
 
 // Rebaja en %, solo si el precio anterior es mayor al actual.
 export function discountOf(product) {

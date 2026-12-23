@@ -27,25 +27,37 @@
         </div>
 
         <fieldset v-if="isAvailable(product) && options.length" ref="optionsField" class="scroll-mt-4" :aria-describedby="optionError ? 'option-error' : undefined">
-          <legend class="mb-2 text-base font-semibold">Elegí el sabor</legend>
+          <legend class="mb-2 text-base font-semibold">
+            {{ maxOptions > 1 ? `Elegí hasta ${maxOptions} sabores` : 'Elegí el sabor' }}
+            <span v-if="maxOptions > 1" class="ml-1 text-sm font-normal text-gray-600" aria-live="polite">{{ selectedOptions.length }} de {{ maxOptions }}</span>
+          </legend>
           <div class="flex flex-wrap gap-2">
             <label v-for="option in options" :key="option"
-              class="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl border-2 bg-white px-4 text-sm font-semibold text-gray-800 has-[:checked]:border-primary-600 has-[:checked]:bg-primary-50 has-[:checked]:text-primary-800 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary-600/40"
+              class="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl border-2 bg-white px-4 has-[:disabled]:cursor-not-allowed has-[:disabled]:bg-gray-50 has-[:disabled]:text-gray-500 text-sm font-semibold text-gray-800 has-[:checked]:border-primary-600 has-[:checked]:bg-primary-50 has-[:checked]:text-primary-800 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary-600/40"
               :class="optionError ? 'border-red-400' : 'border-gray-300'">
-              <input v-model="selectedOption" type="radio" name="product-option" :value="option" class="sr-only" @change="optionError = false" />
+              <input :type="maxOptions > 1 ? 'checkbox' : 'radio'" name="product-option" :value="option" class="sr-only"
+                :checked="selectedOptions.includes(option)" :disabled="maxOptions > 1 && isFull && !selectedOptions.includes(option)" @change="toggleOption(option)" />
+              <CheckIcon v-if="maxOptions > 1 && selectedOptions.includes(option)" class="-ml-1 h-4 w-4" aria-hidden="true" />
               {{ option }}
-              <span v-if="cartStore.getItemQuantity(lineKey(product.id, option))" class="rounded-full bg-green-700 px-1.5 text-xs font-bold leading-5 text-white">
+              <span v-if="maxOptions === 1 && cartStore.getItemQuantity(lineKey(product.id, option))" class="rounded-full bg-green-700 px-1.5 text-xs font-bold leading-5 text-white">
                 <span class="sr-only">, en el carrito: </span>{{ cartStore.getItemQuantity(lineKey(product.id, option)) }}
               </span>
             </label>
           </div>
           <p v-if="optionError" id="option-error" role="alert" class="mt-2 flex items-start gap-1.5 text-sm font-medium text-red-700">
-            <ExclamationCircleIcon class="mt-px h-5 w-5 shrink-0" aria-hidden="true" /> Elegí un sabor para agregarlo al carrito.
+            <ExclamationCircleIcon class="mt-px h-5 w-5 shrink-0" aria-hidden="true" /> {{ maxOptions > 1 ? 'Elegí al menos un sabor para agregarlo al carrito.' : 'Elegí un sabor para agregarlo al carrito.' }}
           </p>
+          <p v-else-if="maxOptions > 1 && isFull" class="mt-2 text-sm text-gray-600">Llegaste al máximo. Para cambiar un sabor, tocá uno elegido.</p>
         </fieldset>
 
-        <CartStepper v-if="isAvailable(product)" :key="selectedOption ?? ''" :product="product" :option="selectedOption"
+        <CartStepper v-if="isAvailable(product)" :key="selectedKey" :product="product" :options="selectedOptions"
           :requires-option="options.length > 0" large @missing-option="showOptionError" />
+        <div v-if="maxOptions > 1 && cartLines.length" class="rounded-xl bg-green-50 px-3 py-2.5 text-sm text-green-900">
+          <p class="font-semibold">Ya en tu carrito</p>
+          <ul class="mt-1 space-y-0.5">
+            <li v-for="line in cartLines" :key="line.key" class="break-words">{{ line.quantity }} × {{ line.option }}</li>
+          </ul>
+        </div>
         <a v-else-if="settings.whatsapp_number" :href="consultationLink" target="_blank" rel="noopener noreferrer" class="flex min-h-12 items-center justify-center rounded-xl border border-gray-300 px-4 font-semibold text-primary-600 hover:bg-gray-100">Consultar por WhatsApp</a>
         <p v-if="product.full_description || product.short_description" class="whitespace-pre-line break-words text-base leading-relaxed text-gray-700">{{ product.full_description || product.short_description }}</p>
       </div>
@@ -58,10 +70,10 @@
 <script setup>
 import { computed, inject, ref, watch, watchEffect } from 'vue';
 import { useRoute } from 'vue-router';
-import { ArrowLeftIcon, ExclamationCircleIcon } from '@heroicons/vue/24/outline';
+import { ArrowLeftIcon, CheckIcon, ExclamationCircleIcon } from '@heroicons/vue/24/outline';
 import api from '../../services/api';
 import { lineKey, useCartStore } from '../../stores/cart';
-import { discountOf, formatPrice, optionsOf, unitOf } from '../../services/productExtras';
+import { discountOf, formatPrice, maxOptionsOf, optionLabel, optionsOf, sortOptions, unitOf } from '../../services/productExtras';
 import { isAvailable, isLowStock } from '../../services/stock';
 import CartStepper from '../../components/public/CartStepper.vue';
 import PhotoCarousel from '../../components/public/PhotoCarousel.vue';
@@ -72,11 +84,23 @@ const cartStore = useCartStore();
 const product = ref(null);
 const isLoading = ref(true);
 const errorMessage = ref('');
-const selectedOption = ref(null);
+const selectedOptions = ref([]);
 const optionError = ref(false);
 const optionsField = ref(null);
 const options = computed(() => optionsOf(product.value));
+const maxOptions = computed(() => maxOptionsOf(product.value));
+const isFull = computed(() => selectedOptions.value.length >= maxOptions.value);
+const selectedKey = computed(() => optionLabel(sortOptions(product.value, selectedOptions.value)));
+const cartLines = computed(() => cartStore.items.filter(item => item.id === product.value?.id && item.option));
 const discount = computed(() => discountOf(product.value));
+
+function toggleOption(option) {
+  optionError.value = false;
+  const chosen = selectedOptions.value;
+  if (maxOptions.value === 1) selectedOptions.value = [option];
+  else if (chosen.includes(option)) selectedOptions.value = chosen.filter(entry => entry !== option);
+  else if (!isFull.value) selectedOptions.value = [...chosen, option];
+}
 
 function showOptionError() {
   optionError.value = true;
@@ -99,7 +123,7 @@ watch(() => route.params.id, async (id, previousId, onCleanup) => {
   onCleanup(() => request.abort());
   isLoading.value = true;
   product.value = null;
-  selectedOption.value = null;
+  selectedOptions.value = [];
   optionError.value = false;
 
   try {
