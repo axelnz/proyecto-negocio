@@ -7,7 +7,10 @@
     <p v-if="isLoading" role="status" class="py-10 text-gray-600">Cargando producto…</p>
 
     <div v-else-if="product" class="grid items-start gap-5 md:grid-cols-2 md:gap-10">
-      <PhotoCarousel :images="product.images ?? []" :name="product.name" />
+      <div ref="photoArea" class="scroll-mt-20">
+        <PhotoCarousel ref="carousel" :images="images" :name="optionPhoto ? `${product.name}, ${optionPhoto.option}` : product.name" />
+        <p class="sr-only" aria-live="polite">{{ optionPhoto ? `Foto de ${optionPhoto.option}` : '' }}</p>
+      </div>
 
       <div class="min-w-0 space-y-4">
         <div class="space-y-1.5">
@@ -58,7 +61,7 @@
             <li v-for="line in cartLines" :key="line.key" class="break-words">{{ line.quantity }} × {{ line.option }}</li>
           </ul>
         </div>
-        <a v-else-if="settings.whatsapp_number" :href="consultationLink" target="_blank" rel="noopener noreferrer" class="flex min-h-12 items-center justify-center rounded-xl border border-gray-300 px-4 font-semibold text-primary-600 hover:bg-gray-100">Consultar por WhatsApp</a>
+        <a v-if="!isAvailable(product) && settings.whatsapp_number" :href="consultationLink" target="_blank" rel="noopener noreferrer" class="flex min-h-12 items-center justify-center rounded-xl border border-gray-300 px-4 font-semibold text-primary-600 hover:bg-gray-100">Consultar por WhatsApp</a>
         <p v-if="product.full_description || product.short_description" class="whitespace-pre-line break-words text-base leading-relaxed text-gray-700">{{ product.full_description || product.short_description }}</p>
       </div>
     </div>
@@ -68,7 +71,7 @@
 </template>
 
 <script setup>
-import { computed, inject, ref, watch, watchEffect } from 'vue';
+import { computed, inject, nextTick, ref, watch, watchEffect } from 'vue';
 import { useRoute } from 'vue-router';
 import { ArrowLeftIcon, CheckIcon, ExclamationCircleIcon } from '@heroicons/vue/24/outline';
 import api from '../../services/api';
@@ -87,6 +90,12 @@ const errorMessage = ref('');
 const selectedOptions = ref([]);
 const optionError = ref(false);
 const optionsField = ref(null);
+// Foto del último sabor tocado. Va primera en el carrusel; las del producto quedan atrás.
+const optionPhoto = ref(null);
+const optionPhotos = new Map();
+const photoArea = ref(null);
+const carousel = ref(null);
+const images = computed(() => [...(optionPhoto.value ? [{ url: optionPhoto.value.url }] : []), ...(product.value?.images ?? [])]);
 const options = computed(() => optionsOf(product.value));
 const maxOptions = computed(() => maxOptionsOf(product.value));
 const isFull = computed(() => selectedOptions.value.length >= maxOptions.value);
@@ -100,6 +109,37 @@ function toggleOption(option) {
   if (maxOptions.value === 1) selectedOptions.value = [option];
   else if (chosen.includes(option)) selectedOptions.value = chosen.filter(entry => entry !== option);
   else if (!isFull.value) selectedOptions.value = [...chosen, option];
+  showOptionPhoto(selectedOptions.value.at(-1));
+}
+
+async function showOptionPhoto(option) {
+  if (!product.value.photo_options?.includes(option)) {
+    optionPhoto.value = null;
+    return;
+  }
+  const { id } = product.value;
+  try {
+    if (!optionPhotos.has(option)) {
+      const { data } = await api.get(`/public/products/${id}/option-photo/${encodeURIComponent(option)}`);
+      if (product.value?.id !== id) return;
+      optionPhotos.set(option, data.data);
+    }
+  } catch {
+    // Sin la foto igual se puede comprar: queda la del producto.
+    if (product.value?.id === id && selectedOptions.value.at(-1) === option) optionPhoto.value = null;
+    return;
+  }
+  // Mientras cargaba pudo haber tocado otro sabor.
+  if (selectedOptions.value.at(-1) !== option) return;
+  optionPhoto.value = { option, url: optionPhotos.get(option) };
+  await nextTick();
+  carousel.value?.go(0);
+  // Solo sube si la foto quedó tapada; si ya se ve, la pantalla no se mueve.
+  const area = photoArea.value?.getBoundingClientRect();
+  if (area && area.top + area.height / 2 < 72) {
+    const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    photoArea.value.scrollIntoView({ block: 'start', behavior: smooth ? 'smooth' : 'auto' });
+  }
 }
 
 function showOptionError() {
@@ -125,6 +165,8 @@ watch(() => route.params.id, async (id, previousId, onCleanup) => {
   product.value = null;
   selectedOptions.value = [];
   optionError.value = false;
+  optionPhoto.value = null;
+  optionPhotos.clear();
 
   try {
     const { data } = await api.get(`/public/products/${id}`, { signal: request.signal });

@@ -76,12 +76,21 @@
         </div>
         <ul v-if="form.options.length" class="mb-2 flex flex-wrap gap-2" aria-label="Sabores cargados">
           <li v-for="(option, index) in form.options" :key="option" class="inline-flex min-h-11 items-center gap-1 rounded-xl border border-primary-200 bg-primary-50 pl-3 text-sm font-semibold text-primary-900">
+            <button v-if="form.option_photos[option]" type="button" :aria-label="`Quitar la foto de ${option}`" class="relative -ml-2 h-10 w-10 shrink-0 rounded-lg" @click="delete form.option_photos[option]">
+              <img :src="form.option_photos[option]" alt="" class="h-full w-full rounded-lg border border-primary-200 bg-white object-contain" />
+              <span class="absolute -right-1 -top-1 grid h-5 w-5 place-items-center rounded-full bg-white text-red-700 shadow"><TrashIcon class="h-3 w-3" aria-hidden="true" /></span>
+            </button>
+            <label v-else-if="savesOrders" class="-ml-2 grid h-11 w-10 shrink-0 cursor-pointer place-items-center rounded-xl text-primary-700 hover:bg-primary-100 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary-600/40">
+              <CameraIcon class="h-5 w-5" aria-hidden="true" />
+              <input type="file" accept="image/jpeg,image/png,image/webp" class="sr-only" :aria-label="`Agregar foto de ${option}`" :disabled="isReadingPhoto" @change="loadOptionPhoto($event, option)" />
+            </label>
             {{ option }}
-            <button type="button" :aria-label="`Quitar ${option}`" class="grid h-11 w-10 place-items-center rounded-xl text-primary-700 hover:bg-primary-100" @click="form.options.splice(index, 1)">
+            <button type="button" :aria-label="`Quitar ${option}`" class="grid h-11 w-10 place-items-center rounded-xl text-primary-700 hover:bg-primary-100" @click="removeOption(index)">
               <XMarkIcon class="h-4 w-4" aria-hidden="true" />
             </button>
           </li>
         </ul>
+        <p v-if="form.options.length && savesOrders" class="mb-2 text-xs text-gray-600">Con la cámara le ponés una foto a cada sabor: el cliente la ve al tocarlo.</p>
         <div v-if="form.options.length < MAX_OPTIONS" class="flex gap-2">
           <input id="new-option" v-model="newOption" type="text" maxlength="600" enterkeyhint="done" placeholder="Ej: Chocolate" class="product-field" aria-describedby="options-hint" @keydown.enter.prevent="addOption" />
           <button type="button" class="min-h-11 shrink-0 rounded-lg border border-primary-600 px-4 text-sm font-semibold text-primary-700 hover:bg-primary-50" @click="addOption">Agregar</button>
@@ -180,8 +189,8 @@ import { isDemo } from '../../services/demoMode';
 import { savesOrders } from '../../services/amplifyMode';
 import { MAX_PER_PRODUCT, STOCK_STATUSES } from '../../services/stock';
 import { discountOf, MAX_CHOICES, MAX_OPTIONS, SALE_UNITS } from '../../services/productExtras';
-import { compressPhoto, createThumb } from '../../services/photos';
-import { ArrowLeftIcon, PlusIcon, TrashIcon, XMarkIcon } from '@heroicons/vue/24/outline';
+import { compressOptionPhoto, compressPhoto, createThumb } from '../../services/photos';
+import { ArrowLeftIcon, CameraIcon, PlusIcon, TrashIcon, XMarkIcon } from '@heroicons/vue/24/outline';
 import QuickCreateModal from '../../components/admin/QuickCreateModal.vue';
 import InfoTip from '../../components/admin/InfoTip.vue';
 
@@ -231,7 +240,8 @@ const form = reactive({
    previous_price: '',
    sale_unit: 'unidad',
    options: [],
-   max_options: 1
+   max_options: 1,
+   option_photos: {}
 });
 
 const newOption = ref('');
@@ -258,6 +268,11 @@ function addOption() {
   }
   newOption.value = pending.join(', ');
   return !pending.length;
+}
+
+function removeOption(index) {
+  const [option] = form.options.splice(index, 1);
+  delete form.option_photos[option];
 }
 
 const loadSelects = async () => {
@@ -336,6 +351,7 @@ const loadProductData = async (targetId) => {
       form.sale_unit = p.sale_unit === 'litro' ? 'litro' : 'unidad';
       form.options = Array.isArray(p.options) ? [...p.options] : [];
       form.max_options = Number(p.max_options) || 1;
+      form.option_photos = { ...p.option_photos };
       if (savesOrders) photos.value = [p.photo, ...(p.extra_photos ?? [])].filter(Boolean);
    } catch (error) {
       showFeedback('error', 'No se pudo consultar el producto.');
@@ -347,8 +363,14 @@ const showFeedback = (type, msg) => {
   if(type === 'success') setTimeout(() => feedback.value = null, 3000);
 };
 
-async function loadPhoto(event) {
-  const input = event.target;
+const loadPhoto = event => readPhoto(event.target, compressPhoto, photo => {
+  if (photos.value.length < MAX_PHOTOS) photos.value.push(photo);
+});
+const loadOptionPhoto = (event, option) => readPhoto(event.target, compressOptionPhoto, photo => {
+  if (form.options.includes(option)) form.option_photos[option] = photo;
+});
+
+async function readPhoto(input, compress, save) {
   const [file] = input.files;
   if (!file || isReadingPhoto.value) return;
 
@@ -358,9 +380,9 @@ async function loadPhoto(event) {
   try {
     if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) throw new Error('Formato de foto inválido.');
     bitmap = await createImageBitmap(file);
-    const compressed = compressPhoto(bitmap);
+    const compressed = compress(bitmap);
     if (!compressed) throw new Error('La foto es demasiado grande.');
-    if (photos.value.length < MAX_PHOTOS) photos.value.push(compressed);
+    save(compressed);
   } catch (error) {
     const message = error.message === 'La foto es demasiado grande.' ? error.message : 'Elegí una foto válida en JPG, PNG o WebP.';
     showFeedback('error', message);
