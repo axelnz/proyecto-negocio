@@ -1,7 +1,7 @@
 <template>
   <div class="min-h-[100dvh] bg-gray-50 text-gray-900 md:flex md:h-[100dvh]">
     <aside class="hidden w-56 shrink-0 flex-col border-r border-gray-200 bg-white md:flex">
-      <p class="px-5 py-5 text-lg font-bold tracking-tight">Almacen Montt</p>
+      <router-link to="/" title="Ver tienda" class="mx-3 my-3 flex min-h-11 items-center rounded-lg px-2 text-lg font-bold tracking-tight hover:bg-gray-100">Almacen Montt</router-link>
       <nav aria-label="Panel" class="flex flex-1 flex-col gap-1 overflow-y-auto px-3">
         <router-link v-for="link in navigation" :key="link.to" :to="link.to" exact-active-class="bg-primary-50 text-primary-700" class="flex items-center gap-2.5 rounded-lg px-3 py-3 text-sm font-semibold hover:bg-gray-100">
           <component :is="link.icon" class="h-5 w-5" aria-hidden="true" />
@@ -15,7 +15,7 @@
 
     <div class="min-w-0 flex-1 md:flex md:flex-col">
       <header class="sticky top-0 z-20 flex min-h-16 items-center justify-between gap-3 border-b border-gray-200 bg-white px-3 sm:px-6">
-        <p v-if="isHome" class="text-base font-bold md:hidden">Almacen Montt</p>
+        <router-link v-if="isHome" to="/" title="Ver tienda" class="-ml-1 inline-flex min-h-11 items-center rounded-lg px-2 text-base font-bold hover:bg-gray-100 md:hidden">Almacen Montt</router-link>
         <router-link v-else to="/admin" class="-ml-1 inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-base font-semibold text-primary-700 hover:bg-primary-50 md:hidden">
           <ArrowLeftIcon class="h-5 w-5" aria-hidden="true" /> Inicio
         </router-link>
