@@ -32,9 +32,9 @@
         >
           <img v-if="product.images?.[0]?.url" :src="product.images[0].url" alt="" loading="lazy" decoding="async" class="h-full min-h-0 w-full object-contain" />
           <PhotoIcon v-else class="h-8 w-8 text-gray-400" aria-hidden="true" />
-          <span v-if="!isAvailable(product) || product.custom_label || product.en_promocion"
+          <span v-if="cardBadge(product)"
             class="absolute left-2 top-2 max-w-[calc(100%-1rem)] truncate rounded-lg bg-white px-1.5 py-1 text-xs font-semibold text-gray-800">
-            {{ !isAvailable(product) ? 'Agotado' : product.custom_label || offerLabel(product) }}
+            {{ cardBadge(product) }}
           </span>
         </router-link>
 
@@ -82,7 +82,7 @@ import api from '../../services/api';
 import { demoUrl, isDemo } from '../../services/demoMode';
 import { useCartStore } from '../../stores/cart';
 import { isAvailable, isLowStock } from '../../services/stock';
-import { discountOf, formatPrice, maxOptionsOf, optionsOf, unitOf } from '../../services/productExtras';
+import { cardBadge, discountOf, formatPrice, maxOptionsOf, optionsOf, unitOf } from '../../services/productExtras';
 
 const products = ref([]);
 const categories = ref([]);
@@ -105,11 +105,6 @@ const visibleProducts = computed(() => {
     .sort((first, second) => Number(isAvailable(second)) - Number(isAvailable(first)) ||
       Number(Boolean(second.destacado)) - Number(Boolean(first.destacado)));
 });
-
-function offerLabel(product) {
-  const discount = discountOf(product);
-  return discount ? `Oferta −${discount.percent}%` : 'Oferta';
-}
 
 function showAll() {
   catalogView.query = '';

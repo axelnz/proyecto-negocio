@@ -62,6 +62,7 @@
             <div class="min-w-0 flex-1 py-1">
               <p class="break-words text-sm font-semibold">{{ product.name }}</p>
               <p class="text-sm text-gray-600">${{ Number(product.price).toLocaleString('es-AR') }}</p>
+              <p v-if="isHidden(product)" class="mt-1 inline-flex items-center gap-1 rounded-md bg-gray-200 px-1.5 py-0.5 text-xs font-semibold text-gray-800"><EyeSlashIcon class="h-3.5 w-3.5" aria-hidden="true" /> Oculto</p>
             </div>
             <router-link :to="`/admin/products/${product.id}/edit`" :aria-label="`Editar ${product.name}`"
               class="inline-flex min-h-11 shrink-0 items-center rounded-lg border border-gray-300 px-2 text-sm font-semibold hover:bg-gray-100">Editar</router-link>
@@ -112,6 +113,7 @@
               <td class="p-5" @click="toggleSelection(product.id)">
                 <div class="font-bold text-gray-900 text-lg leading-tight cursor-pointer">{{ product.name }}</div>
                 <div class="flex gap-2 mt-2">
+                   <span v-if="isHidden(product)" class="inline-flex items-center gap-1 rounded-md bg-gray-200 px-1.5 py-0.5 text-xs font-semibold text-gray-800"><EyeSlashIcon class="h-3.5 w-3.5" aria-hidden="true" /> Oculto</span>
                    <span v-if="product.destacado" class="px-2 py-0.5 bg-yellow-100 text-yellow-700 rounded-lg text-[10px] font-black uppercase tracking-tighter">Destacado</span>
                    <span v-if="product.en_promocion" class="px-2 py-0.5 bg-blue-100 text-blue-700 rounded-lg text-[10px] font-black uppercase tracking-tighter">Promo</span>
                 </div>
@@ -174,12 +176,14 @@ import { STOCK_STATUSES } from '../../services/stock';
 import { matchesSearch } from '../../services/search';
 import { fillMissingThumbs } from '../../services/photos';
 import { savesOrders } from '../../services/amplifyMode';
-import { MagnifyingGlassIcon, PlusIcon, TrashIcon } from '@heroicons/vue/24/outline';
+import { EyeSlashIcon, MagnifyingGlassIcon, PlusIcon, TrashIcon } from '@heroicons/vue/24/outline';
 
 const route = useRoute();
 const router = useRouter();
 
 const products = ref([]);
+// No aparece en la tienda ("Mostrar en la tienda" apagado).
+const isHidden = product => !product.activo || !product.visible_en_web;
 const searchQuery = ref('');
 const isLoading = ref(true);
 const feedback = ref(null);
