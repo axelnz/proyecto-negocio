@@ -69,7 +69,8 @@
           <label for="new-option" class="text-sm font-semibold">Sabores para elegir <span class="font-normal text-gray-600">(opcional)</span></label>
           <InfoTip id="options-help" label="Sabores para elegir">
             Para productos que vienen en varios sabores, como alfajores o galletitas. Cargá cada sabor acá:
-            en la tienda, el cliente tiene que elegir uno antes de agregarlo al carrito, y en el pedido ves qué sabor pidió.
+            en la tienda, el cliente tiene que elegir antes de agregarlo al carrito, y en el pedido ves qué pidió.
+            Si puede combinar varios, como en 1/4 de helado, poné abajo hasta cuántos.
             Si lo dejás vacío, el producto se vende como siempre.
           </InfoTip>
         </div>
@@ -82,10 +83,16 @@
           </li>
         </ul>
         <div v-if="form.options.length < MAX_OPTIONS" class="flex gap-2">
-          <input id="new-option" v-model="newOption" type="text" maxlength="30" enterkeyhint="done" placeholder="Ej: Chocolate" class="product-field" aria-describedby="options-hint" @keydown.enter.prevent="addOption" />
+          <input id="new-option" v-model="newOption" type="text" maxlength="600" enterkeyhint="done" placeholder="Ej: Chocolate" class="product-field" aria-describedby="options-hint" @keydown.enter.prevent="addOption" />
           <button type="button" class="min-h-11 shrink-0 rounded-lg border border-primary-600 px-4 text-sm font-semibold text-primary-700 hover:bg-primary-50" @click="addOption">Agregar</button>
         </div>
-        <p id="options-hint" class="mt-1 text-xs text-gray-600">{{ optionHint || 'Si cargás sabores, el cliente elige uno antes de agregarlo al carrito.' }}</p>
+        <p id="options-hint" class="mt-1 text-xs text-gray-600">{{ optionHint || 'Podés escribir varios juntos, separados por coma.' }}</p>
+        <label v-if="form.options.length > 1" class="mt-3 block">
+          <span class="field-label">¿Cuántos sabores puede elegir el cliente?</span>
+          <select v-model.number="form.max_options" class="product-field">
+            <option v-for="count in choiceCounts" :key="count" :value="count">{{ count === 1 ? 'Uno solo' : `Hasta ${count}` }}</option>
+          </select>
+        </label>
       </div>
 
       <div v-if="savesOrders">
@@ -172,7 +179,7 @@ import api from '../../services/api';
 import { isDemo } from '../../services/demoMode';
 import { savesOrders } from '../../services/amplifyMode';
 import { MAX_PER_PRODUCT, STOCK_STATUSES } from '../../services/stock';
-import { discountOf, MAX_OPTIONS, SALE_UNITS } from '../../services/productExtras';
+import { discountOf, MAX_CHOICES, MAX_OPTIONS, SALE_UNITS } from '../../services/productExtras';
 import { compressPhoto, createThumb } from '../../services/photos';
 import { ArrowLeftIcon, PlusIcon, TrashIcon, XMarkIcon } from '@heroicons/vue/24/outline';
 import QuickCreateModal from '../../components/admin/QuickCreateModal.vue';
@@ -223,7 +230,8 @@ const form = reactive({
    activo: true,
    previous_price: '',
    sale_unit: 'unidad',
-   options: []
+   options: [],
+   max_options: 1
 });
 
 const newOption = ref('');
@@ -234,16 +242,22 @@ const formDiscount = computed(() => discountOf(form));
 // Con precio anterior mayor, el producto pasa solo a Ofertas.
 watch(formDiscount, discount => { if (discount) form.en_promocion = true; });
 
+// Si hoy hay menos sabores que el máximo guardado, igual se muestra para no perderlo.
+const choiceCounts = computed(() => Math.max(form.max_options, Math.min(MAX_CHOICES, form.options.length)));
+
+// Acepta uno o varios separados por coma. Lo que no se pudo agregar queda escrito, con el motivo.
 function addOption() {
-  const option = newOption.value.trim().replace(/\s+/g, ' ');
+  const pending = [];
   optionHint.value = '';
-  if (!option) return;
-  if (form.options.some(entry => entry.toLowerCase() === option.toLowerCase())) {
-    optionHint.value = `"${option}" ya está cargado.`;
-    return;
+  for (const option of newOption.value.split(',').map(entry => entry.trim().replace(/\s+/g, ' ')).filter(Boolean)) {
+    if (form.options.some(entry => entry.toLowerCase() === option.toLowerCase())) optionHint.value = `"${option}" ya está cargado.`;
+    else if (option.length > 30) optionHint.value = `"${option}" es muy largo: hasta 30 letras.`;
+    else if (form.options.length >= MAX_OPTIONS) optionHint.value = `Podés cargar hasta ${MAX_OPTIONS} sabores.`;
+    else { form.options.push(option); continue; }
+    pending.push(option);
   }
-  form.options.push(option);
-  newOption.value = '';
+  newOption.value = pending.join(', ');
+  return !pending.length;
 }
 
 const loadSelects = async () => {
@@ -321,6 +335,7 @@ const loadProductData = async (targetId) => {
       form.previous_price = p.previous_price == null ? '' : Number(p.previous_price);
       form.sale_unit = p.sale_unit === 'litro' ? 'litro' : 'unidad';
       form.options = Array.isArray(p.options) ? [...p.options] : [];
+      form.max_options = Number(p.max_options) || 1;
       if (savesOrders) photos.value = [p.photo, ...(p.extra_photos ?? [])].filter(Boolean);
    } catch (error) {
       showFeedback('error', 'No se pudo consultar el producto.');
@@ -362,7 +377,7 @@ const saveProduct = async () => {
    feedback.value = null;
 
    try {
-      if (newOption.value.trim()) addOption();
+      if (newOption.value.trim() && !addOption()) return showFeedback('error', optionHint.value);
       const payload = { ...form };
       if (savesOrders) {
         payload.photo = photos.value[0] ?? '';

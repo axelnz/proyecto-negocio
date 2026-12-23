@@ -1,12 +1,15 @@
 import { defineStore } from 'pinia';
 import { storageKey } from '../services/demoMode';
 import { cartLimit } from '../services/stock';
-import { optionsOf, unitOf } from '../services/productExtras';
+import { maxOptionsOf, optionLabel, optionsOf, sortOptions, unitOf } from '../services/productExtras';
 
 const cartKey = storageKey('cart_items');
 
-// Cada renglón del carrito es un producto, o un producto con su sabor si tiene opciones.
+// Cada renglón del carrito es un producto, o un producto con sus sabores si tiene opciones.
 export const lineKey = (productId, option) => (option ? `${productId}|${option}` : productId);
+
+// Los carritos guardados antes de poder elegir varios tienen un solo sabor en `option`.
+export const chosenOptions = item => item.options ?? (item.option ? [item.option] : []);
 
 function readItems() {
   try {
@@ -34,10 +37,12 @@ export const useCartStore = defineStore('cart', {
   },
 
   actions: {
-    addItem(product, option = null) {
+    addItem(product, chosen = []) {
       const availableStock = cartLimit(product);
       if (!(availableStock > 0)) return;
 
+      const options = sortOptions(product, chosen);
+      const option = optionLabel(options);
       const key = lineKey(product.id, option);
       const canAdd = this.productQuantity(product.id) < availableStock;
       const item = this.items.find(item => item.key === key);
@@ -47,7 +52,7 @@ export const useCartStore = defineStore('cart', {
         if (canAdd) item.quantity++;
       } else if (canAdd) {
         const line = { key, id: product.id, name: product.name, price: product.price, quantity: 1, availableStock };
-        if (option) line.option = option;
+        if (option) Object.assign(line, { option, options });
         if (unitOf(product) !== 'unidad') line.unit = unitOf(product);
         this.items.push(line);
       }
@@ -64,8 +69,10 @@ export const useCartStore = defineStore('cart', {
           item.name = product.name;
           item.availableStock = cartLimit(product);
           item.unit = unitOf(product) === 'unidad' ? undefined : unitOf(product);
-          const options = optionsOf(product);
-          item.optionChanged = options.length ? !options.includes(item.option) : Boolean(item.option);
+          const chosen = chosenOptions(item);
+          item.optionChanged = optionsOf(product).length
+            ? !chosen.length || chosen.length > maxOptionsOf(product) || chosen.some(option => !optionsOf(product).includes(option))
+            : chosen.length > 0;
         } else if (completeCatalog) {
           item.availableStock = 0;
         }

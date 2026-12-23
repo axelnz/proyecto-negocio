@@ -1,7 +1,7 @@
 import { AxiosError } from 'axios';
 import { isAvailable, MAX_PER_PRODUCT, STOCK_STATUSES } from './stock';
 import { DEFAULT_HOURS } from './pickup';
-import { MAX_OPTIONS, SALE_UNITS } from './productExtras';
+import { MAX_CHOICES, MAX_OPTIONS, maxOptionsOf, optionLabel, SALE_UNITS, sortOptions } from './productExtras';
 
 const databaseKey = 'almacen-mont.demo.db.v2';
 const shopSettings = {
@@ -31,9 +31,31 @@ function seed() {
 
 // Ejemplos de precio anterior, sabores y venta por litro.
 // Se agregan una sola vez, también a los demos que ya tenían datos guardados.
-const PREVIEW_VERSION = 1;
+const ICE_CREAM_FLAVORS = ['Chocolate Marroc', 'Chocolate con Almendras', 'Chocolate Blanco Nevado', 'Dulce de leche granizado', 'Banana Split',
+  'Granizado', 'Limón', 'Vainilla', 'Ananá', 'Frutilla a la Crema', 'Frutos del Bosque', 'Pistacho', 'Crema Oreo'];
 function upgrade(database) {
-  if ((database.previewVersion ?? 0) >= PREVIEW_VERSION) return database;
+  const version = database.previewVersion ?? 0;
+  if (version < 1) addExtrasExamples(database);
+  if (version < 2) addIceCreamExamples(database);
+  database.previewVersion = 2;
+  return database;
+}
+
+// Varios sabores por producto, con un máximo distinto según el tamaño.
+function addIceCreamExamples(database) {
+  let id = Math.max(0, ...database.products.map(product => product.id));
+  let category = database.categories.find(entry => entry.name === 'Helados');
+  if (!category) {
+    category = { id: Math.max(0, ...database.categories.map(entry => entry.id)) + 1, name: 'Helados', active: true };
+    database.categories.push(category);
+  }
+  for (const [name, price, max_options] of [['1/4 Helado', 3000, 3], ['1/2 Kg Helado', 5000, 4], ['1 Kg Helado', 10000, 4]]) {
+    database.products.push({ id: ++id, name, price, max_options, category_id: category.id, options: [...ICE_CREAM_FLAVORS],
+      stock_status: 'normal', activo: true, visible_en_web: true });
+  }
+}
+
+function addExtrasExamples(database) {
   const nextId = () => Math.max(0, ...database.products.map(product => product.id)) + 1;
   const category = name => database.categories.find(entry => entry.name === name)?.id ?? null;
   const chocolate = database.products.find(product => product.id === 4 && product.en_promocion && product.previous_price == null);
@@ -44,8 +66,6 @@ function upgrade(database) {
     { id: nextId() + 1, name: 'Agua por litro', category_id: category('Bebidas'), price: 500, sale_unit: 'litro',
       short_description: 'Precio por litro. Elegí cuántos litros querés.', stock_status: 'normal', activo: true, visible_en_web: true }
   );
-  database.previewVersion = PREVIEW_VERSION;
-  return database;
 }
 
 class DemoError extends Error {
@@ -130,6 +150,8 @@ function upsertProduct(database, id, values) {
     throw new DemoError(`Revisá los sabores: hasta ${MAX_OPTIONS}, sin repetir y de hasta 30 letras.`);
   }
   product.options = options;
+  product.max_options = Number(product.max_options ?? 1);
+  if (!Number.isInteger(product.max_options) || product.max_options < 1 || product.max_options > MAX_CHOICES) throw new DemoError('Revisá cuántos sabores se pueden elegir.');
 
   if (!product.photo || (product.photo !== previous.photo && product.photo_thumb === previous.photo_thumb)) product.photo_thumb = '';
 
@@ -153,25 +175,26 @@ function createOrder(database, values) {
   const perProduct = new Map();
   for (const item of values.items) {
     const id = Number(item.id);
-    const option = item.option == null ? null : String(item.option);
+    const chosen = Array.isArray(item.options) ? item.options.map(String) : item.option == null ? [] : [String(item.option)];
     if (!Number.isInteger(id) || !Number.isSafeInteger(item.quantity) || item.quantity < 1 || item.quantity > MAX_PER_PRODUCT) {
       throw new DemoError('Revisá las cantidades del carrito.');
     }
-    const key = `${id}|${option ?? ''}`;
-    lines.set(key, { id, option, quantity: (lines.get(key)?.quantity ?? 0) + item.quantity });
+    const key = `${id}|${optionLabel([...chosen].sort())}`;
+    lines.set(key, { id, chosen, quantity: (lines.get(key)?.quantity ?? 0) + item.quantity });
     perProduct.set(id, (perProduct.get(id) ?? 0) + item.quantity);
   }
 
-  const items = Array.from(lines.values(), ({ id, option, quantity }) => {
+  const items = Array.from(lines.values(), ({ id, chosen, quantity }) => {
     const product = findEntry(database.products, id);
     if (!publicProduct(product) || !isAvailable(product)) throw new DemoError(`${product.name} está agotado.`, 409);
     if (perProduct.get(id) > MAX_PER_PRODUCT) throw new DemoError(`Podés pedir hasta ${MAX_PER_PRODUCT} de ${product.name}.`);
     const options = product.options ?? [];
-    if (options.length ? !options.includes(option) : option !== null) {
+    if (options.length ? !chosen.length || chosen.some(option => !options.includes(option)) : chosen.length) {
       throw new DemoError(options.length ? `Elegí el sabor de ${product.name}.` : `${product.name} no tiene sabores para elegir.`);
     }
     const line = { id, quantity, name: product.name, price: product.price };
-    if (option) line.option = option;
+    if (chosen.length > maxOptionsOf(product)) throw new DemoError(`${product.name} lleva hasta ${maxOptionsOf(product)} ${maxOptionsOf(product) === 1 ? 'sabor' : 'sabores'}.`);
+    if (chosen.length) line.option = optionLabel(sortOptions(product, chosen));
     if (product.sale_unit === 'litro') line.unit = 'litro';
     return line;
   });

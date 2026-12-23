@@ -14,7 +14,7 @@ const resources = {
   suppliers: ['name', 'contact_name', 'phone', 'email', 'active'],
   products: [
     'name', 'category_id', 'brand_id', 'supplier_id', 'short_description', 'full_description',
-    'price', 'previous_price', 'sale_unit', 'options', 'stock_status', 'visible_en_web', 'destacado', 'en_promocion',
+    'price', 'previous_price', 'sale_unit', 'options', 'max_options', 'stock_status', 'visible_en_web', 'destacado', 'en_promocion',
     'custom_label', 'activo', 'photo', 'photo_thumb', 'extra_photos'
   ]
 };

@@ -46,7 +46,7 @@ import { computed, onUnmounted, ref } from 'vue';
 import { CheckIcon, MinusIcon, PlusIcon, TrashIcon } from '@heroicons/vue/24/outline';
 import { lineKey, useCartStore } from '../../stores/cart';
 import { cartLimit } from '../../services/stock';
-import { formatQuantity, unitOf } from '../../services/productExtras';
+import { formatQuantity, optionLabel, sortOptions, unitOf } from '../../services/productExtras';
 
 // Agregar abre el contador − N +; tras 3 s sin tocarlo queda confirmado en verde.
 // Cada toque actualiza el carrito al momento: el verde es solo la confirmación visual.
@@ -55,21 +55,22 @@ const CONFIRM_MS = 3000;
 const props = defineProps({
   product: { type: Object, required: true },
   large: { type: Boolean, default: false },
-  // Sabor elegido, para productos con opciones.
-  option: { type: String, default: null },
+  // Sabores elegidos, para productos con opciones.
+  options: { type: Array, default: () => [] },
   // Si el producto pide sabor y todavía no se eligió, avisa en lugar de agregar.
   requiresOption: { type: Boolean, default: false }
 });
 const emit = defineEmits(['missing-option']);
 
 const cartStore = useCartStore();
-const key = computed(() => lineKey(props.product.id, props.option));
+const option = computed(() => optionLabel(sortOptions(props.product, props.options)));
+const key = computed(() => lineKey(props.product.id, option.value));
 const quantity = computed(() => cartStore.getItemQuantity(key.value));
 const limit = computed(() => cartLimit(props.product));
 const atLimit = computed(() => cartStore.productQuantity(props.product.id) >= limit.value);
 const unit = computed(() => unitOf(props.product));
 const unitName = computed(() => (unit.value === 'litro' ? 'un litro' : 'uno'));
-const label = computed(() => (props.option ? `${props.product.name}, ${props.option}` : props.product.name));
+const label = computed(() => (option.value ? `${props.product.name}, ${option.value}` : props.product.name));
 const editing = ref(false);
 const direction = ref(1);
 let timer = null;
@@ -85,15 +86,15 @@ function edit() {
 }
 
 function add() {
-  if (props.requiresOption && !props.option) return emit('missing-option');
-  cartStore.addItem(props.product, props.option);
+  if (props.requiresOption && !option.value) return emit('missing-option');
+  cartStore.addItem(props.product, props.options);
   direction.value = 1;
   edit();
 }
 
 function change(delta) {
   direction.value = delta;
-  if (delta > 0) cartStore.addItem(props.product, props.option);
+  if (delta > 0) cartStore.addItem(props.product, props.options);
   else cartStore.updateQuantity(key.value, -1);
 
   if (quantity.value) scheduleConfirm();
