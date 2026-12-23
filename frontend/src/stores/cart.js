@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia';
 import { storageKey } from '../services/demoMode';
 import { cartLimit } from '../services/stock';
-import { unitOf } from '../services/preview';
+import { optionsOf, unitOf } from '../services/productExtras';
 
 const cartKey = storageKey('cart_items');
 
@@ -63,6 +63,9 @@ export const useCartStore = defineStore('cart', {
           item.price = product.price;
           item.name = product.name;
           item.availableStock = cartLimit(product);
+          item.unit = unitOf(product) === 'unidad' ? undefined : unitOf(product);
+          const options = optionsOf(product);
+          item.optionChanged = options.length ? !options.includes(item.option) : Boolean(item.option);
         } else if (completeCatalog) {
           item.availableStock = 0;
         }

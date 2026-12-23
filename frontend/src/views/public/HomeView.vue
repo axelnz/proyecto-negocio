@@ -82,7 +82,7 @@ import api from '../../services/api';
 import { demoUrl, isDemo } from '../../services/demoMode';
 import { useCartStore } from '../../stores/cart';
 import { isAvailable, isLowStock } from '../../services/stock';
-import { discountOf, formatPrice, optionsOf, unitOf } from '../../services/preview';
+import { discountOf, formatPrice, optionsOf, unitOf } from '../../services/productExtras';
 
 const products = ref([]);
 const categories = ref([]);

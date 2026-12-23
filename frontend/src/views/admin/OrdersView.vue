@@ -76,7 +76,7 @@ import { isDemo } from '../../services/demoMode';
 import { useOrdersStore } from '../../stores/orders';
 import { ClockIcon, ExclamationTriangleIcon } from '@heroicons/vue/24/outline';
 import { formatPickup } from '../../services/pickup';
-import { formatQuantity } from '../../services/preview';
+import { formatQuantity } from '../../services/productExtras';
 import { isFinished, isLate, isSoon, isUncollected } from '../../services/orders';
 
 // Los pedidos activos se ordenan por hora de retiro; los que no tienen horario, al final.

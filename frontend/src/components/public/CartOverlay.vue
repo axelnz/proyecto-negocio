@@ -50,6 +50,7 @@
               <p v-if="item.option" class="text-sm font-semibold text-primary-700">{{ item.option }}</p>
               <p class="text-sm tabular-nums text-gray-700">${{ (item.price * item.quantity).toLocaleString('es-AR') }}</p>
               <p v-if="item.availableStock === 0" class="mt-1 text-xs text-red-700">Agotado</p>
+              <p v-else-if="item.optionChanged" class="mt-1 text-xs text-red-700">Cambiaron los sabores. Quitalo y elegilo de nuevo.</p>
               <p v-else-if="item.availableStock != null && item.quantity > item.availableStock" class="mt-1 text-xs text-red-700">Disponibles: {{ item.availableStock }}</p>
             </div>
             <div class="flex items-center gap-1">
@@ -147,7 +148,7 @@ import { useRouter } from 'vue-router';
 import { rememberOrder } from '../../services/trackedOrders';
 import { formatPickup } from '../../services/pickup';
 import { lineKey, useCartStore } from '../../stores/cart';
-import { formatQuantity, itemLine } from '../../services/preview';
+import { formatQuantity, itemLine } from '../../services/productExtras';
 import api from '../../services/api';
 import { isDemo } from '../../services/demoMode';
 import { savesOrders } from '../../services/amplifyMode';
@@ -177,6 +178,7 @@ const blockingMessage = computed(() => {
   if (!acceptedPayments.value.length) return 'La tienda todavía no habilitó formas de pago.';
   if (cartStore.items.some(item => item.availableStock == null)) return 'Volvé al catálogo para actualizar el stock.';
   if (cartStore.items.some(item => item.quantity > item.availableStock)) return 'Revisá las cantidades disponibles.';
+  if (cartStore.items.some(item => item.optionChanged)) return 'Revisá los sabores marcados en rojo.';
   if (!savesOrders && !settings.whatsapp_number) return 'WhatsApp de la tienda no disponible.';
   return '';
 });

@@ -1,7 +1,7 @@
 import { AxiosError } from 'axios';
 import { isAvailable, MAX_PER_PRODUCT, STOCK_STATUSES } from './stock';
 import { DEFAULT_HOURS } from './pickup';
-import { MAX_OPTIONS, SALE_UNITS } from './preview';
+import { MAX_OPTIONS, SALE_UNITS } from './productExtras';
 
 const databaseKey = 'almacen-mont.demo.db.v2';
 const shopSettings = {
@@ -29,7 +29,7 @@ function seed() {
   return upgrade({ products, categories, brands: [], suppliers: [], orders: [], nextOrderId: 1001, settings: { ...shopSettings } });
 }
 
-// Ejemplos de las mejoras en prueba (precio anterior, sabores, venta por litro).
+// Ejemplos de precio anterior, sabores y venta por litro.
 // Se agregan una sola vez, también a los demos que ya tenían datos guardados.
 const PREVIEW_VERSION = 1;
 function upgrade(database) {

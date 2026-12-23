@@ -14,7 +14,7 @@
       </label>
 
       <div class="grid grid-cols-2 items-end gap-3">
-        <label v-if="previewFeatures" class="min-w-0">
+        <label class="min-w-0">
           <span class="field-label">Precio anterior <span class="font-normal text-gray-600">(oferta)</span></span>
           <input v-model.number="form.previous_price" type="number" inputmode="decimal" step="0.01" min="0" placeholder="Opcional" class="product-field" aria-describedby="previous-price-hint" />
         </label>
@@ -23,13 +23,13 @@
           <input v-model.number="form.price" type="number" inputmode="decimal" step="0.01" min="0" required class="product-field" />
         </label>
       </div>
-      <p v-if="previewFeatures && hasPreviousPrice" id="previous-price-hint" class="-mt-2 rounded-lg px-3 py-2 text-sm"
+      <p v-if="hasPreviousPrice" id="previous-price-hint" class="-mt-2 rounded-lg px-3 py-2 text-sm"
         :class="formDiscount ? 'bg-green-50 text-green-900' : 'bg-amber-50 text-amber-900'">
         <template v-if="formDiscount">En la tienda se ve <strong>${{ Number(form.price).toLocaleString('es-AR') }}</strong> <s>${{ Number(form.previous_price).toLocaleString('es-AR') }}</s> <strong>−{{ formDiscount.percent }}%</strong> y queda en Ofertas.</template>
         <template v-else>Tiene que ser mayor al precio para que se vea la rebaja.</template>
       </p>
 
-      <fieldset v-if="previewFeatures">
+      <fieldset>
         <legend class="field-label">Se vende por</legend>
         <div class="grid grid-cols-2 gap-2">
           <button v-for="unit in SALE_UNITS" :key="unit.value" type="button" :aria-pressed="form.sale_unit === unit.value"
@@ -64,7 +64,7 @@
         <textarea v-model="form.short_description" rows="2" class="product-field"></textarea>
       </label>
 
-      <div v-if="previewFeatures">
+      <div>
         <div class="relative mb-1 flex items-center gap-1">
           <label for="new-option" class="text-sm font-semibold">Sabores para elegir <span class="font-normal text-gray-600">(opcional)</span></label>
           <InfoTip id="options-help" label="Sabores para elegir">
@@ -172,7 +172,7 @@ import api from '../../services/api';
 import { isDemo } from '../../services/demoMode';
 import { savesOrders } from '../../services/amplifyMode';
 import { MAX_PER_PRODUCT, STOCK_STATUSES } from '../../services/stock';
-import { discountOf, MAX_OPTIONS, previewFeatures, SALE_UNITS } from '../../services/preview';
+import { discountOf, MAX_OPTIONS, SALE_UNITS } from '../../services/productExtras';
 import { compressPhoto, createThumb } from '../../services/photos';
 import { ArrowLeftIcon, PlusIcon, TrashIcon, XMarkIcon } from '@heroicons/vue/24/outline';
 import QuickCreateModal from '../../components/admin/QuickCreateModal.vue';
@@ -221,8 +221,9 @@ const form = reactive({
    custom_label: '',
    short_description: '',
    activo: true,
-   // Mejoras en prueba (solo demo): en producción estos campos no se mandan.
-   ...(previewFeatures && { previous_price: '', sale_unit: 'unidad', options: [] })
+   previous_price: '',
+   sale_unit: 'unidad',
+   options: []
 });
 
 const newOption = ref('');
@@ -317,11 +318,9 @@ const loadProductData = async (targetId) => {
       form.custom_label = p.custom_label || '';
       form.short_description = p.short_description || '';
       form.activo = !!p.activo;
-      if (previewFeatures) {
-        form.previous_price = p.previous_price ?? '';
-        form.sale_unit = p.sale_unit === 'litro' ? 'litro' : 'unidad';
-        form.options = Array.isArray(p.options) ? [...p.options] : [];
-      }
+      form.previous_price = p.previous_price == null ? '' : Number(p.previous_price);
+      form.sale_unit = p.sale_unit === 'litro' ? 'litro' : 'unidad';
+      form.options = Array.isArray(p.options) ? [...p.options] : [];
       if (savesOrders) photos.value = [p.photo, ...(p.extra_photos ?? [])].filter(Boolean);
    } catch (error) {
       showFeedback('error', 'No se pudo consultar el producto.');
@@ -363,17 +362,14 @@ const saveProduct = async () => {
    feedback.value = null;
 
    try {
-      if (previewFeatures && newOption.value.trim()) addOption();
+      if (newOption.value.trim()) addOption();
       const payload = { ...form };
       if (savesOrders) {
         payload.photo = photos.value[0] ?? '';
         payload.photo_thumb = await createThumb(payload.photo);
         payload.extra_photos = photos.value.slice(1);
       }
-      if (previewFeatures) {
-        payload.previous_price = hasPreviousPrice.value ? Number(form.previous_price) : null;
-        payload.options = [...form.options];
-      }
+      payload.previous_price = hasPreviousPrice.value ? Number(form.previous_price) : null;
       if (!payload.category_id) payload.category_id = null;
       if (!payload.brand_id) payload.brand_id = null;
       if (!payload.supplier_id) payload.supplier_id = null;

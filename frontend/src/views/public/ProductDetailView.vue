@@ -61,7 +61,7 @@ import { useRoute } from 'vue-router';
 import { ArrowLeftIcon, ExclamationCircleIcon } from '@heroicons/vue/24/outline';
 import api from '../../services/api';
 import { lineKey, useCartStore } from '../../stores/cart';
-import { discountOf, formatPrice, optionsOf, unitOf } from '../../services/preview';
+import { discountOf, formatPrice, optionsOf, unitOf } from '../../services/productExtras';
 import { isAvailable, isLowStock } from '../../services/stock';
 import CartStepper from '../../components/public/CartStepper.vue';
 import PhotoCarousel from '../../components/public/PhotoCarousel.vue';

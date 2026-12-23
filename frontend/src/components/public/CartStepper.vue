@@ -46,7 +46,7 @@ import { computed, onUnmounted, ref } from 'vue';
 import { CheckIcon, MinusIcon, PlusIcon, TrashIcon } from '@heroicons/vue/24/outline';
 import { lineKey, useCartStore } from '../../stores/cart';
 import { cartLimit } from '../../services/stock';
-import { formatQuantity, unitOf } from '../../services/preview';
+import { formatQuantity, unitOf } from '../../services/productExtras';
 
 // Agregar abre el contador − N +; tras 3 s sin tocarlo queda confirmado en verde.
 // Cada toque actualiza el carrito al momento: el verde es solo la confirmación visual.

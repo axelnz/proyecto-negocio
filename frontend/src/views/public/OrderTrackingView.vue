@@ -68,7 +68,7 @@ import { CheckCircleIcon, CheckIcon, ClockIcon, FaceSmileIcon, ShoppingBagIcon, 
 import api from '../../services/api';
 import { formatPickup } from '../../services/pickup';
 import { forgetOrder } from '../../services/trackedOrders';
-import { itemLine } from '../../services/preview';
+import { itemLine } from '../../services/productExtras';
 
 // Página de seguimiento: se abre con el código del pedido (link) y consulta el estado cada pocos segundos.
 const POLL_MS = 15000;
