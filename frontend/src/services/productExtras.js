@@ -1,5 +1,7 @@
 // Precio anterior, sabores para elegir y venta por litro.
 // Los límites también se controlan en la base (migrations/20261222230000_multiple_options.sql).
+import { isAvailable } from './stock';
+
 export const SALE_UNITS = [
   { value: 'unidad', label: 'Unidad' },
   { value: 'litro', label: 'Litro' }
@@ -29,6 +31,17 @@ export function discountOf(product) {
   const price = Number(product?.price);
   if (!(previous > price) || !(price >= 0)) return null;
   return { previous, percent: Math.max(1, Math.round((1 - price / previous) * 100)) };
+}
+
+export function offerLabel(product) {
+  const discount = discountOf(product);
+  return discount ? `Oferta −${discount.percent}%` : 'Oferta';
+}
+
+// Cartel sobre la foto en el catálogo: agotado, después el texto propio y al final la oferta.
+export function cardBadge(product) {
+  if (!isAvailable(product)) return 'Agotado';
+  return product.custom_label || (product.en_promocion ? offerLabel(product) : '');
 }
 
 export const formatPrice = value => `$${Number(value).toLocaleString('es-AR')}`;

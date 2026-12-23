@@ -3,7 +3,7 @@
     @cancel="busy && $event.preventDefault()" @close="$emit('close')">
     <h2 id="delete-product-title" class="break-words text-lg font-bold leading-snug">¿Eliminar "{{ product?.name }}"?</h2>
     <p class="mt-2 text-sm text-gray-700">No se puede deshacer. Los pedidos que ya lo incluyen no cambian.</p>
-    <p class="mt-2 text-sm text-gray-700">Si es solo por un tiempo, editalo y destildá "Mostrar en la tienda".</p>
+    <p class="mt-2 text-sm text-gray-700">Si es solo por un tiempo, editalo y apagá "Mostrar en la tienda".</p>
     <p v-if="error" role="alert" class="mt-3 rounded-xl bg-red-50 p-3 text-sm text-red-800">{{ error }}</p>
     <div class="mt-5 grid grid-cols-2 gap-2">
       <button type="button" autofocus :disabled="busy" class="min-h-12 rounded-xl border border-gray-300 px-3 text-sm font-semibold text-gray-800 hover:bg-gray-50 disabled:opacity-50" @click="dialog.close()">No, volver</button>
