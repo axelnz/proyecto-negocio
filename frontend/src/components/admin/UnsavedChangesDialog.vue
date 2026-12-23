@@ -1,5 +1,5 @@
 <template>
-  <dialog ref="dialog" aria-labelledby="unsaved-title" class="m-auto w-[calc(100%-2rem)] max-w-sm rounded-2xl bg-white p-5 text-gray-900 shadow-xl backdrop:bg-black/50" @close="answer(false)">
+  <dialog ref="dialog" aria-labelledby="unsaved-title" class="m-auto w-[calc(100%-2rem)] max-w-sm rounded-2xl bg-white p-5 text-gray-900 shadow-xl backdrop:bg-black/50" @close="!dialog.open && answer(false)">
     <h2 id="unsaved-title" class="text-lg font-bold">¿Salir sin guardar?</h2>
     <p class="mt-2 text-sm text-gray-700">Vas a perder los cambios que hiciste en este producto.</p>
     <div class="mt-5 grid grid-cols-2 gap-2">

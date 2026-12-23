@@ -201,7 +201,7 @@
         </details>
       </div>
 
-      <aside aria-labelledby="preview-title" class="mt-6 lg:sticky lg:top-0 lg:mt-0">
+      <aside aria-labelledby="preview-title" class="hidden lg:sticky lg:top-0 lg:block">
         <h2 id="preview-title" class="section-title mb-2">Así lo ve el cliente</h2>
         <ProductCardPreview :product="form" :photo="photos[0]" :hidden="!shownInStore" />
         <p v-if="!shownInStore" class="mt-2 text-sm text-gray-600">Ahora está oculto.</p>
@@ -210,12 +210,19 @@
       <!-- Siempre a mano: el resultado de guardar sale acá, al lado del botón. -->
       <div class="sticky bottom-0 z-10 -mx-3 -mb-3 mt-4 border-t border-gray-200 bg-white px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:mx-0 sm:-mb-6 sm:rounded-t-2xl sm:border-x md:-bottom-6 lg:col-start-1">
         <p v-if="feedback" :role="feedback.type === 'error' ? 'alert' : 'status'" :class="feedback.type === 'error' ? 'bg-red-50 text-red-800' : 'bg-green-50 text-green-800'" class="mb-2 rounded-lg p-3 text-sm">{{ feedback.msg }}</p>
-        <button type="submit" :disabled="isSaving || isSaved || isReadingPhoto" class="min-h-12 w-full rounded-xl bg-primary-600 px-4 font-semibold text-white hover:bg-primary-700 disabled:opacity-50">
-          {{ isSaving ? 'Guardando…' : (isEditing ? 'Guardar cambios' : 'Crear producto') }}
-        </button>
+        <div class="flex gap-2">
+          <button type="button" class="min-h-12 shrink-0 rounded-xl border border-gray-300 bg-white px-4 text-sm font-semibold text-primary-700 hover:bg-primary-50 lg:hidden" @click="previewSheet.open()">Vista previa</button>
+          <button type="submit" :disabled="isSaving || isSaved || isReadingPhoto" class="min-h-12 min-w-0 flex-1 rounded-xl bg-primary-600 px-4 font-semibold text-white hover:bg-primary-700 disabled:opacity-50">
+            {{ isSaving ? 'Guardando…' : (isEditing ? 'Guardar cambios' : 'Crear producto') }}
+          </button>
+        </div>
       </div>
     </form>
 
+    <PreviewSheet ref="previewSheet">
+      <ProductCardPreview class="mx-auto" :product="form" :photo="photos[0]" :hidden="!shownInStore" />
+      <p v-if="!shownInStore" class="mt-3 text-center text-sm text-gray-700">Ahora está oculto: los clientes no lo ven.</p>
+    </PreviewSheet>
     <UnsavedChangesDialog :has-changes="hasChanges" />
     <QuickCreateModal :is-open="quickModal.isOpen" :label="quickModal.label" :endpoint="quickModal.endpoint" @close="quickModal.isOpen = false" @created="onEntityCreated" />
   </div>
@@ -232,6 +239,7 @@ import { compressOptionPhoto, compressPhoto, createThumb } from '../../services/
 import { ArrowLeftIcon, CameraIcon, ChevronDownIcon, PlusIcon, TrashIcon, XMarkIcon } from '@heroicons/vue/24/outline';
 import QuickCreateModal from '../../components/admin/QuickCreateModal.vue';
 import InfoTip from '../../components/admin/InfoTip.vue';
+import PreviewSheet from '../../components/admin/PreviewSheet.vue';
 import ProductCardPreview from '../../components/admin/ProductCardPreview.vue';
 import SwitchField from '../../components/admin/SwitchField.vue';
 import UnsavedChangesDialog from '../../components/admin/UnsavedChangesDialog.vue';
@@ -244,6 +252,7 @@ const loadState = ref('loading'); // 'loading', 'ready' o 'error'
 const isSaving = ref(false);
 const isSaved = ref(false);
 const feedback = ref(null);
+const previewSheet = ref(null);
 // Fotos del producto: la primera es la principal (catálogo); las demás se ven en el detalle.
 const MAX_PHOTOS = 3;
 const photos = ref([]);
