@@ -39,8 +39,8 @@
         </p>
 
         <ul class="divide-y divide-gray-100 text-sm">
-          <li v-for="item in order.items" :key="item.id" class="flex justify-between gap-3 py-2">
-            <span class="min-w-0 break-words">{{ item.quantity }} × {{ item.name }}</span>
+          <li v-for="(item, index) in order.items" :key="index" class="flex justify-between gap-3 py-2">
+            <span class="min-w-0 break-words">{{ itemLine(item) }}</span>
             <span class="shrink-0 tabular-nums text-gray-700">${{ (item.price * item.quantity).toLocaleString('es-AR') }}</span>
           </li>
         </ul>
@@ -68,6 +68,7 @@ import { CheckCircleIcon, CheckIcon, ClockIcon, FaceSmileIcon, ShoppingBagIcon, 
 import api from '../../services/api';
 import { formatPickup } from '../../services/pickup';
 import { forgetOrder } from '../../services/trackedOrders';
+import { itemLine } from '../../services/productExtras';
 
 // Página de seguimiento: se abre con el código del pedido (link) y consulta el estado cada pocos segundos.
 const POLL_MS = 15000;

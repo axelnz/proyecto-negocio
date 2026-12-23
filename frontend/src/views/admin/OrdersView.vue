@@ -39,8 +39,8 @@
         </p>
         <p v-else class="mt-1 text-sm text-gray-600">Retiro sin horario</p>
         <ul class="mt-3 divide-y divide-gray-100 border-y border-gray-100 text-sm">
-          <li v-for="item in order.items" :key="item.id" class="flex justify-between gap-3 py-2">
-            <span class="min-w-0 break-words">{{ item.quantity }} × {{ item.name }}</span>
+          <li v-for="(item, index) in order.items" :key="index" class="flex justify-between gap-3 py-2">
+            <span class="min-w-0 break-words">{{ formatQuantity(item.quantity, item.unit) }} × {{ item.name }}<strong v-if="item.option" class="font-semibold text-primary-800"> · {{ item.option }}</strong></span>
             <span class="shrink-0 tabular-nums">${{ (item.price * item.quantity).toLocaleString('es-AR') }}</span>
           </li>
         </ul>
@@ -76,6 +76,7 @@ import { isDemo } from '../../services/demoMode';
 import { useOrdersStore } from '../../stores/orders';
 import { ClockIcon, ExclamationTriangleIcon } from '@heroicons/vue/24/outline';
 import { formatPickup } from '../../services/pickup';
+import { formatQuantity } from '../../services/productExtras';
 import { isFinished, isLate, isSoon, isUncollected } from '../../services/orders';
 
 // Los pedidos activos se ordenan por hora de retiro; los que no tienen horario, al final.

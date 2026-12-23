@@ -28,7 +28,15 @@
       </header>
       <main class="flex-1 p-3 sm:p-6 md:overflow-y-auto">
         <p v-if="logoutError" role="alert" class="mb-3 text-sm text-red-700">{{ logoutError }}</p>
-        <p v-if="isDemo" class="mb-3 text-xs font-semibold text-primary-700">Demo · datos de prueba</p>
+        <div v-if="isDemo" class="mb-3 flex flex-wrap items-center gap-x-3 text-xs font-semibold text-primary-700">
+          <p>Demo · datos de prueba</p>
+          <button v-if="!confirmingReset" type="button" class="min-h-11 underline" @click="confirmingReset = true">Reiniciar demo</button>
+          <div v-else role="group" aria-label="Reiniciar demo" class="flex flex-wrap items-center gap-x-3 text-gray-800">
+            <span class="w-full">¿Borrar lo que cargaste en este dispositivo?</span>
+            <button type="button" class="min-h-11 text-red-700 underline" @click="resetDemo">Sí, reiniciar</button>
+            <button type="button" class="min-h-11 underline" @click="confirmingReset = false">No</button>
+          </div>
+        </div>
         <router-view />
         <div v-if="isHome && !isDemo" class="mt-6 text-center md:hidden">
           <button type="button" class="min-h-11 rounded-lg px-4 text-sm font-semibold text-gray-700 hover:bg-gray-100" @click="logout">Cerrar sesión</button>
@@ -54,10 +62,11 @@ import { useOrdersStore } from '../stores/orders';
 import { useRoute, useRouter } from 'vue-router';
 import { ArrowLeftIcon, ClipboardDocumentListIcon } from '@heroicons/vue/24/outline';
 import { useAuthStore } from '../stores/auth';
-import { isDemo } from '../services/demoMode';
+import { isDemo, resetDemo } from '../services/demoMode';
 import { savesOrders } from '../services/amplifyMode';
 import { exitPrompt, leavePanel } from '../services/adminBack';
 
+const confirmingReset = ref(false);
 const exitDialog = ref(null);
 watch(() => exitPrompt.open, open => {
   const dialog = exitDialog.value;

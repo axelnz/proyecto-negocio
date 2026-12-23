@@ -34,7 +34,7 @@
           <PhotoIcon v-else class="h-8 w-8 text-gray-400" aria-hidden="true" />
           <span v-if="!isAvailable(product) || product.custom_label || product.en_promocion"
             class="absolute left-2 top-2 max-w-[calc(100%-1rem)] truncate rounded-lg bg-white px-1.5 py-1 text-xs font-semibold text-gray-800">
-            {{ !isAvailable(product) ? 'Agotado' : product.custom_label || 'Oferta' }}
+            {{ !isAvailable(product) ? 'Agotado' : product.custom_label || offerLabel(product) }}
           </span>
         </router-link>
 
@@ -43,9 +43,19 @@
             <router-link :to="{ name: 'product-detail', params: { id: product.id } }" class="break-words hover:underline">{{ product.name }}</router-link>
           </h2>
           <p v-if="isLowStock(product)" class="text-xs font-semibold text-orange-700">Últimas unidades</p>
-          <p class="mt-auto text-base font-black tracking-tight tabular-nums sm:text-xl">${{ Number(product.price).toLocaleString('es-AR') }}</p>
+          <p class="mt-auto flex flex-wrap items-baseline gap-x-1.5 tabular-nums">
+            <span class="text-base font-black tracking-tight sm:text-xl">{{ formatPrice(product.price) }}</span>
+            <span v-if="unitOf(product) === 'litro'" class="text-xs font-semibold text-gray-600 sm:text-sm">por litro</span>
+            <s v-if="discountOf(product)" class="text-xs text-gray-500 sm:text-sm"><span class="sr-only">Antes </span>{{ formatPrice(discountOf(product).previous) }}</s>
+          </p>
 
-          <CartStepper v-if="isAvailable(product)" :product="product" />
+          <router-link v-if="isAvailable(product) && optionsOf(product).length" :to="{ name: 'product-detail', params: { id: product.id } }"
+            class="flex min-h-12 items-center justify-center gap-1.5 rounded-xl px-2 text-center text-sm font-semibold text-white"
+            :class="cartStore.productQuantity(product.id) ? 'bg-green-700 hover:bg-green-800' : 'bg-primary-600 hover:bg-primary-700'">
+            <template v-if="cartStore.productQuantity(product.id)"><CheckIcon class="h-4 w-4 shrink-0" aria-hidden="true" /> {{ cartStore.productQuantity(product.id) }} en carrito</template>
+            <template v-else>Elegir sabor</template>
+          </router-link>
+          <CartStepper v-else-if="isAvailable(product)" :product="product" />
           <a v-else-if="settings.whatsapp_number" :href="consultationLink(product)" target="_blank" rel="noopener noreferrer" class="flex min-h-11 items-center justify-center rounded-lg border border-gray-300 px-2 text-sm font-semibold text-primary-600 hover:bg-gray-100">Consultar</a>
         </div>
       </article>
@@ -63,7 +73,7 @@
 
 <script setup>
 import { computed, inject, onMounted, ref, watchEffect } from 'vue';
-import { MagnifyingGlassIcon, PhotoIcon } from '@heroicons/vue/24/outline';
+import { CheckIcon, MagnifyingGlassIcon, PhotoIcon } from '@heroicons/vue/24/outline';
 import CartStepper from '../../components/public/CartStepper.vue';
 import CategoryChips from '../../components/public/CategoryChips.vue';
 import { catalogView, OFFERS } from '../../services/catalog';
@@ -72,6 +82,7 @@ import api from '../../services/api';
 import { demoUrl, isDemo } from '../../services/demoMode';
 import { useCartStore } from '../../stores/cart';
 import { isAvailable, isLowStock } from '../../services/stock';
+import { discountOf, formatPrice, optionsOf, unitOf } from '../../services/productExtras';
 
 const products = ref([]);
 const categories = ref([]);
@@ -94,6 +105,11 @@ const visibleProducts = computed(() => {
     .sort((first, second) => Number(isAvailable(second)) - Number(isAvailable(first)) ||
       Number(Boolean(second.destacado)) - Number(Boolean(first.destacado)));
 });
+
+function offerLabel(product) {
+  const discount = discountOf(product);
+  return discount ? `Oferta −${discount.percent}%` : 'Oferta';
+}
 
 function showAll() {
   catalogView.query = '';

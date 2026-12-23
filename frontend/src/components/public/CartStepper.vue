@@ -1,7 +1,7 @@
 <template>
   <div class="cart-stepper" :class="large ? 'h-14' : 'h-12'">
     <Transition name="stepper" mode="out-in">
-      <button v-if="!quantity" key="add" type="button" :aria-label="`Agregar ${product.name}`"
+      <button v-if="!quantity" key="add" type="button" :aria-label="`Agregar ${label}`"
         class="flex h-full w-full items-center justify-center gap-1 rounded-xl bg-primary-600 px-2 font-semibold text-white hover:bg-primary-700 active:scale-[0.97]"
         :class="large ? 'text-base' : 'text-sm'"
         @click="add">
@@ -9,9 +9,9 @@
         {{ large ? 'Agregar al carrito' : 'Agregar' }}
       </button>
 
-      <div v-else-if="editing" key="edit" role="group" :aria-label="`Cantidad de ${product.name}`"
+      <div v-else-if="editing" key="edit" role="group" :aria-label="`Cantidad de ${label}`"
         class="flex h-full w-full items-center justify-between overflow-hidden rounded-xl border-2 border-primary-600 bg-white">
-        <button type="button" :aria-label="quantity === 1 ? `Quitar ${product.name}` : `Restar uno de ${product.name}`"
+        <button type="button" :aria-label="quantity === 1 ? `Quitar ${label}` : `Restar ${unitName} de ${label}`"
           class="grid h-full min-w-11 place-items-center text-primary-700 hover:bg-primary-50 active:scale-90"
           @click="change(-1)">
           <TrashIcon v-if="quantity === 1" class="h-4 w-4" aria-hidden="true" />
@@ -19,23 +19,23 @@
         </button>
         <span class="relative min-w-[2ch] overflow-hidden text-center font-black tabular-nums text-gray-900" :class="large ? 'text-lg' : 'text-base'" aria-live="polite">
           <Transition :name="direction > 0 ? 'count-up' : 'count-down'" mode="out-in">
-            <span :key="quantity" class="inline-block">{{ quantity }}</span>
+            <span :key="quantity" class="inline-block">{{ formatQuantity(quantity, unit) }}</span>
           </Transition>
         </span>
-        <button type="button" :disabled="quantity >= limit" :aria-label="`Sumar uno de ${product.name}`"
-          :title="quantity >= limit ? `Máximo ${limit} por producto` : undefined"
+        <button type="button" :disabled="atLimit" :aria-label="`Sumar ${unitName} de ${label}`"
+          :title="atLimit ? `Máximo ${formatQuantity(limit, unit)} por producto` : undefined"
           class="grid h-full min-w-11 place-items-center bg-primary-600 text-white hover:bg-primary-700 active:scale-90 disabled:bg-gray-200 disabled:text-gray-500"
           @click="change(1)">
           <PlusIcon class="h-4 w-4" aria-hidden="true" />
         </button>
       </div>
 
-      <button v-else key="done" type="button" :aria-label="`${quantity} de ${product.name} en el carrito. Cambiar cantidad`"
+      <button v-else key="done" type="button" :aria-label="`${formatQuantity(quantity, unit)} de ${label} en el carrito. Cambiar cantidad`"
         class="confirmed flex h-full w-full items-center justify-center gap-1.5 rounded-xl bg-green-700 px-2 font-semibold text-white hover:bg-green-800"
         :class="large ? 'text-base' : 'text-sm'"
         @click="edit">
         <CheckIcon class="check h-4 w-4" aria-hidden="true" />
-        {{ quantity }} en carrito
+        {{ formatQuantity(quantity, unit) }} en carrito
       </button>
     </Transition>
   </div>
@@ -44,8 +44,9 @@
 <script setup>
 import { computed, onUnmounted, ref } from 'vue';
 import { CheckIcon, MinusIcon, PlusIcon, TrashIcon } from '@heroicons/vue/24/outline';
-import { useCartStore } from '../../stores/cart';
+import { lineKey, useCartStore } from '../../stores/cart';
 import { cartLimit } from '../../services/stock';
+import { formatQuantity, unitOf } from '../../services/productExtras';
 
 // Agregar abre el contador − N +; tras 3 s sin tocarlo queda confirmado en verde.
 // Cada toque actualiza el carrito al momento: el verde es solo la confirmación visual.
@@ -53,12 +54,22 @@ const CONFIRM_MS = 3000;
 
 const props = defineProps({
   product: { type: Object, required: true },
-  large: { type: Boolean, default: false }
+  large: { type: Boolean, default: false },
+  // Sabor elegido, para productos con opciones.
+  option: { type: String, default: null },
+  // Si el producto pide sabor y todavía no se eligió, avisa en lugar de agregar.
+  requiresOption: { type: Boolean, default: false }
 });
+const emit = defineEmits(['missing-option']);
 
 const cartStore = useCartStore();
-const quantity = computed(() => cartStore.getItemQuantity(props.product.id));
+const key = computed(() => lineKey(props.product.id, props.option));
+const quantity = computed(() => cartStore.getItemQuantity(key.value));
 const limit = computed(() => cartLimit(props.product));
+const atLimit = computed(() => cartStore.productQuantity(props.product.id) >= limit.value);
+const unit = computed(() => unitOf(props.product));
+const unitName = computed(() => (unit.value === 'litro' ? 'un litro' : 'uno'));
+const label = computed(() => (props.option ? `${props.product.name}, ${props.option}` : props.product.name));
 const editing = ref(false);
 const direction = ref(1);
 let timer = null;
@@ -74,15 +85,16 @@ function edit() {
 }
 
 function add() {
-  cartStore.addItem(props.product);
+  if (props.requiresOption && !props.option) return emit('missing-option');
+  cartStore.addItem(props.product, props.option);
   direction.value = 1;
   edit();
 }
 
 function change(delta) {
   direction.value = delta;
-  if (delta > 0) cartStore.addItem(props.product);
-  else cartStore.updateQuantity(props.product.id, -1);
+  if (delta > 0) cartStore.addItem(props.product, props.option);
+  else cartStore.updateQuantity(key.value, -1);
 
   if (quantity.value) scheduleConfirm();
   else {
