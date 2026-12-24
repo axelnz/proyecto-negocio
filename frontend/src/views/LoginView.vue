@@ -25,8 +25,10 @@
 <script setup>
 import { ref } from 'vue';
 import { useRouter } from 'vue-router';
+import { usePanelManifest } from '../services/panelManifest';
 import { useAuthStore } from '../stores/auth';
 
+usePanelManifest();
 const router = useRouter();
 const authStore = useAuthStore();
 
