@@ -5,6 +5,10 @@ import { amplifyClient, usesAmplify } from '../services/amplifyMode';
 
 const userKey = storageKey('kiosco_user');
 const tokenKey = storageKey('kiosco_token');
+// Marca de que en este navegador se usó el panel. A los clientes no se les consulta la sesión:
+// la tienda abre más rápido y la base trabaja menos. No da ningún permiso.
+const staffKey = 'mont_panel_used';
+export const usedPanel = () => localStorage.getItem(staffKey) === '1';
 
 function readSavedUser() {
   try {
@@ -41,6 +45,8 @@ export const useAuthStore = defineStore('auth', {
         const { data, error } = await backend.auth.getSession();
         if (error) throw error;
         this.user = await shopUser(backend, data?.session?.user ?? data?.user);
+        if (this.user) localStorage.setItem(staffKey, '1');
+        else localStorage.removeItem(staffKey);
         this.sessionRestored = true;
       } catch {
         this.user = null;
@@ -60,6 +66,7 @@ export const useAuthStore = defineStore('auth', {
             return { success: false, error: 'Esta cuenta no tiene acceso al panel.' };
           }
           this.user = user;
+          localStorage.setItem(staffKey, '1');
           this.sessionRestored = true;
           return { success: true };
         }
@@ -86,9 +93,13 @@ export const useAuthStore = defineStore('auth', {
 
     async logout() {
       if (usesAmplify) {
+        // Sin sesión, este dispositivo tampoco recibe avisos de pedidos.
+        const { turnOffAlerts } = await import('../services/orderAlerts');
+        await turnOffAlerts();
         const backend = await amplifyClient();
         const { error } = await backend.auth.signOut();
         if (error) throw error;
+        localStorage.removeItem(staffKey);
         this.sessionRestored = true;
       }
       this.user = null;

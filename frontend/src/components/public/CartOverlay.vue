@@ -146,6 +146,7 @@ import { ExclamationCircleIcon, MinusIcon, PlusIcon, XMarkIcon } from '@heroicon
 import PickupPicker from './PickupPicker.vue';
 import { useRouter } from 'vue-router';
 import { rememberOrder } from '../../services/trackedOrders';
+import { notifyShop } from '../../services/notifyShop';
 import { formatPickup } from '../../services/pickup';
 import { chosenOptions, lineKey, useCartStore } from '../../stores/cart';
 import { formatQuantity, itemLine } from '../../services/productExtras';
@@ -221,6 +222,7 @@ async function checkout() {
     const { data } = await api.post('/public/orders', { ...payload, request_id: lastRequest.id });
     const token = lastRequest.id;
     rememberOrder(token, data.data.id);
+    notifyShop(token, data.data);
     lastRequest = undefined;
     cartStore.clearCart();
     if (settings.order_tracking) {

@@ -30,8 +30,7 @@
           :aria-label="product.name"
           class="relative grid aspect-[5/4] place-items-center overflow-hidden rounded-t-3xl bg-gray-50 sm:rounded-t-[2.5rem] p-3"
         >
-          <img v-if="product.images?.[0]?.url" :src="product.images[0].url" alt="" loading="lazy" decoding="async" class="h-full min-h-0 w-full object-contain" />
-          <PhotoIcon v-else class="h-8 w-8 text-gray-400" aria-hidden="true" />
+          <CatalogPhoto :key="product.photo_version" :product="product" />
           <span v-if="cardBadge(product)"
             class="absolute left-2 top-2 max-w-[calc(100%-1rem)] truncate rounded-lg bg-white px-1.5 py-1 text-xs font-semibold text-gray-800">
             {{ cardBadge(product) }}
@@ -73,10 +72,12 @@
 
 <script setup>
 import { computed, inject, onMounted, ref, watchEffect } from 'vue';
-import { CheckIcon, MagnifyingGlassIcon, PhotoIcon } from '@heroicons/vue/24/outline';
+import { CheckIcon, MagnifyingGlassIcon } from '@heroicons/vue/24/outline';
 import CartStepper from '../../components/public/CartStepper.vue';
+import CatalogPhoto from '../../components/public/CatalogPhoto.vue';
 import CategoryChips from '../../components/public/CategoryChips.vue';
-import { catalogView, OFFERS } from '../../services/catalog';
+import { CATALOG_FRESH_MS, catalogCache, catalogView, OFFERS } from '../../services/catalog';
+import { forgetOldPhotos } from '../../services/catalogPhotos';
 import { matchesSearch } from '../../services/search';
 import api from '../../services/api';
 import { demoUrl, isDemo } from '../../services/demoMode';
@@ -120,12 +121,16 @@ async function fetchData() {
   isLoading.value = true;
   loadError.value = false;
   try {
-    const [productResponse, categoryResponse] = await Promise.all([
-      api.get('/public/products'),
-      api.get('/public/categories')
-    ]);
-    products.value = productResponse.data.data;
-    categories.value = categoryResponse.data.data;
+    if (Date.now() - catalogCache.at > CATALOG_FRESH_MS) {
+      const [productResponse, categoryResponse] = await Promise.all([
+        api.get('/public/products'),
+        api.get('/public/categories')
+      ]);
+      Object.assign(catalogCache, { at: Date.now(), products: productResponse.data.data, categories: categoryResponse.data.data });
+      forgetOldPhotos(catalogCache.products).catch(() => {});
+    }
+    products.value = catalogCache.products;
+    categories.value = catalogCache.categories;
     // Si la categoría recordada ya no existe, vuelve a Todas.
     const { category } = catalogView;
     const exists = category === OFFERS ? offersCount.value > 0 : categories.value.some(({ id }) => id === category);

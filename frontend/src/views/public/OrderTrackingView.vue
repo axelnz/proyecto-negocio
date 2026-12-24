@@ -55,7 +55,7 @@
           </button>
           <router-link to="/" class="flex min-h-11 flex-1 items-center justify-center rounded-xl bg-primary-600 px-3 text-sm font-semibold text-white hover:bg-primary-700">Volver a la tienda</router-link>
         </div>
-        <p v-if="!finished" class="text-center text-xs text-gray-500">Esta página se actualiza sola. Guarde el link para volver cuando quiera.</p>
+        <p v-if="!finished" class="text-center text-xs text-gray-500">{{ resting ? 'En pausa. Toque la pantalla para ver cómo sigue su pedido.' : 'Esta página se actualiza sola. Guarde el link para volver cuando quiera.' }}</p>
       </div>
     </article>
   </section>
@@ -71,7 +71,9 @@ import { forgetOrder } from '../../services/trackedOrders';
 import { itemLine } from '../../services/productExtras';
 
 // Página de seguimiento: se abre con el código del pedido (link) y consulta el estado cada pocos segundos.
-const POLL_MS = 15000;
+// La base se paga por tiempo despierta: consulta cada 30 s y descansa a los 10 minutos sin tocar la pantalla.
+const POLL_MS = 30000;
+const IDLE_AFTER_MS = 10 * 60000;
 
 const route = useRoute();
 const settings = inject('storeSettings');
@@ -130,14 +132,27 @@ async function load() {
 }
 
 let timer;
-const onVisible = () => { if (!document.hidden && !finished.value) load(); };
+let lastTouch = Date.now();
+const resting = ref(false);
+const onVisible = () => { if (!document.hidden) onTouch(true); };
+function onTouch(changed) {
+  lastTouch = Date.now();
+  if ((changed === true || resting.value) && !finished.value) load();
+  resting.value = false;
+}
 onMounted(() => {
   load();
-  timer = setInterval(() => { if (!document.hidden && !finished.value) load(); }, POLL_MS);
+  timer = setInterval(() => {
+    if (document.hidden || finished.value) return;
+    resting.value = Date.now() - lastTouch > IDLE_AFTER_MS;
+    if (!resting.value) load();
+  }, POLL_MS);
+  window.addEventListener('pointerdown', onTouch, { passive: true });
   document.addEventListener('visibilitychange', onVisible);
 });
 onUnmounted(() => {
   clearInterval(timer);
+  window.removeEventListener('pointerdown', onTouch);
   document.removeEventListener('visibilitychange', onVisible);
 });
 

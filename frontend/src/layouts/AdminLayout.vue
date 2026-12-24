@@ -65,6 +65,8 @@ import { useAuthStore } from '../stores/auth';
 import { isDemo, resetDemo } from '../services/demoMode';
 import { savesOrders } from '../services/amplifyMode';
 import { exitPrompt, leavePanel } from '../services/adminBack';
+import { catalogCache } from '../services/catalog';
+import { checkAlerts } from '../services/orderAlerts';
 
 const confirmingReset = ref(false);
 const exitDialog = ref(null);
@@ -79,8 +81,25 @@ const route = useRoute();
 const isHome = computed(() => route.name === 'admin-dashboard');
 const ordersStore = useOrdersStore();
 const baseTitle = document.title;
-onMounted(() => { if (savesOrders) ordersStore.start(); });
-onUnmounted(() => { if (savesOrders) ordersStore.stop(); document.title = baseTitle; });
+// Permite instalar el panel (no la tienda) en la pantalla de inicio: en iPhone los avisos lo necesitan.
+const manifest = document.createElement('link');
+manifest.rel = 'manifest';
+manifest.href = `${import.meta.env.BASE_URL}${isDemo ? 'panel-demo' : 'panel'}.webmanifest`;
+document.head.append(manifest);
+
+onMounted(() => {
+  catalogCache.at = 0;
+  if (!savesOrders) return;
+  ordersStore.start();
+  checkAlerts();
+});
+onUnmounted(() => {
+  if (savesOrders) ordersStore.stop();
+  // También al salir: el panel pudo cambiar productos después de entrar.
+  catalogCache.at = 0;
+  manifest.remove();
+  document.title = baseTitle;
+});
 watchEffect(() => {
   if (!savesOrders) return;
   const count = ordersStore.pendingCount;

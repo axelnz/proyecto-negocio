@@ -2,7 +2,7 @@ import { AxiosError } from 'axios';
 import { amplifyClient } from './amplifyMode';
 
 const catalogFunctions = {
-  '/public/products': 'mont_catalog',
+  '/public/products': 'mont_catalog_list',
   '/public/categories': 'mont_catalog_categories',
   '/public/settings': 'mont_catalog_settings',
   '/dashboard/stats': 'mont_stats'
@@ -93,6 +93,11 @@ async function request(backend, method, path, body) {
     return data;
   }
 
+  const photoIds = path.match(/^\/public\/products\/photos\/([\d,]+)$/)?.[1];
+  if (method === 'get' && photoIds) {
+    return dataFrom(backend.rpc('mont_catalog_photos', { p_ids: photoIds.split(',').map(Number) }));
+  }
+
   const publicProduct = path.match(/^\/public\/products\/(\d+)$/)?.[1];
   if (method === 'get' && publicProduct) {
     const data = await dataFrom(backend.rpc('mont_catalog_item', { p_id: Number(publicProduct) }));
@@ -113,8 +118,15 @@ async function request(backend, method, path, body) {
       p_customer: body.customer, p_notes: body.notes, p_pickup: body.pickup_at ?? null
     }));
   }
-  if (method === 'get' && path === '/orders') {
-    return dataFrom(backend.from('mont_orders').select('id,date,customer,notes,payment,paid,status,items,total,pickup_at').order('id', { ascending: false }));
+  const [ordersPath, before] = path.match(/^\/orders(?:\?before=(\d+))?$/) ?? [];
+  if (method === 'get' && ordersPath) {
+    return dataFrom(backend.rpc('mont_panel_orders', { p_before: before ? Number(before) : null }));
+  }
+  if (method === 'post' && path === '/alerts') {
+    return dataFrom(backend.rpc('mont_save_alert', { p_endpoint: body.endpoint, p_p256dh: body.p256dh, p_auth: body.auth }));
+  }
+  if (method === 'delete' && path === '/alerts') {
+    return dataFrom(backend.rpc('mont_remove_alert', { p_endpoint: body.endpoint }));
   }
   const orderId = path.match(/^\/orders\/(\d+)$/)?.[1];
   if (method === 'patch' && orderId) {

@@ -1,0 +1,47 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Avisos de pedidos nuevos de Almacen Montt
+
+Parameters:
+  BackendUrl:
+    Type: String
+  BranchArn:
+    Type: String
+  SiteUrl:
+    Type: String
+  PushPublicKey:
+    Type: String
+  PushPrivateKey:
+    Type: String
+    NoEcho: true
+
+Resources:
+  Avisos:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: avisos/
+      Handler: index.handler
+      Runtime: nodejs24.x
+      Architectures: [arm64]
+      MemorySize: 256
+      Timeout: 20
+      Environment:
+        Variables:
+          AMPLIFY_BACKEND_URL: !Ref BackendUrl
+          SITE_URL: !Ref SiteUrl
+          PUSH_PUBLIC_KEY: !Ref PushPublicKey
+          PUSH_PRIVATE_KEY: !Ref PushPrivateKey
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: amplifygen3:Connect
+              Resource: !Ref BranchArn
+      FunctionUrlConfig:
+        AuthType: NONE
+        Cors:
+          AllowOrigins: [!Ref SiteUrl]
+          AllowMethods: [POST]
+
+Outputs:
+  FunctionUrl:
+    Value: !GetAtt AvisosUrl.FunctionUrl

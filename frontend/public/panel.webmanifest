@@ -1,0 +1,15 @@
+{
+  "id": "./admin",
+  "name": "Panel Almacen Montt",
+  "short_name": "Panel Montt",
+  "lang": "es-AR",
+  "start_url": "./admin/orders",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f9fafb",
+  "theme_color": "#ffffff",
+  "icons": [
+    { "src": "favicon.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}

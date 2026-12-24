@@ -121,10 +121,24 @@ function productData(database, product) {
   };
 }
 
-// Como en la base: el catálogo manda solo la miniatura de la foto principal.
+// Como en la base: el catálogo viaja sin fotos y con una versión que cambia si cambia la foto.
 function catalogData(database, product) {
-  const { photo, photo_thumb, extra_photos, option_photos, ...data } = productData(database, product);
-  return { ...data, images: photo ? [{ url: photo_thumb || photo }] : [] };
+  const { photo, photo_thumb, extra_photos, option_photos, images, short_description, full_description, ...data } = productData(database, product);
+  const shown = photo ? photo_thumb || photo : '';
+  return { ...data, photo_version: shown ? `${shown.length}-${shown.slice(-24)}` : null };
+}
+
+// Como en la base: los abiertos, los entregados sin cobrar y los últimos 30 terminados, o la tanda anterior a `before`.
+function panelOrders(database, before) {
+  const done = database.orders.filter(order => ['delivered', 'cancelled'].includes(order.status)).sort((left, right) => right.id - left.id);
+  const older = before ? done.filter(order => order.id < before) : done;
+  const page = older.slice(0, 30);
+  const open = before ? [] : database.orders.filter(order => !done.includes(order) || (order.status === 'delivered' && !order.paid));
+  return {
+    orders: [...new Set([...open, ...page])].sort((left, right) => right.id - left.id),
+    finished_total: done.length,
+    next_before: older.length > page.length ? page.at(-1).id : null
+  };
 }
 
 function findEntry(collection, id) {
@@ -257,7 +271,14 @@ function list(database, path) {
   if (path === '/products/missing-thumbs') return database.products.filter(product => product.photo && !product.photo_thumb).map(product => product.id);
   if (path === '/public/categories') return database.categories.filter(category => category.active);
   if (path === '/public/settings' || path === '/settings') return database.settings;
-  if (path === '/orders') return database.orders;
+  const [ordersPath, before] = path.match(/^\/orders(?:\?before=(\d+))?$/) ?? [];
+  if (ordersPath) return panelOrders(database, Number(before) || null);
+  const photoIds = path.match(/^\/public\/products\/photos\/([\d,]+)$/)?.[1];
+  if (photoIds) {
+    const ids = photoIds.split(',').map(Number).slice(0, 24);
+    return Object.fromEntries(database.products.filter(product => ids.includes(product.id) && publicProduct(product) && product.photo)
+      .map(product => [product.id, product.photo_thumb || product.photo]));
+  }
   const tracking = path.match(/^\/public\/orders\/([0-9a-f-]{36})$/)?.[1];
   if (tracking) {
     const order = database.orders.find(entry => entry.request_id === tracking);
