@@ -1,5 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import { useAuthStore } from '../stores/auth'
+import { useAuthStore, usedPanel } from '../stores/auth'
 import { demoUrl, isDemo } from '../services/demoMode'
 import { savesOrders, usesAmplify } from '../services/amplifyMode'
 
@@ -61,7 +61,10 @@ const router = createRouter({
 router.beforeEach(async (to, from, next) => {
   if (isDemo) return next(to.name === 'login' ? { name: 'admin-products' } : undefined)
   const authStore = useAuthStore()
-  await authStore.restoreSession()
+  const needsSession = to.meta.requiresAuth || to.meta.requiresGuest
+  if (needsSession) await authStore.restoreSession()
+  // En la tienda la sesión solo sirve para mostrar el acceso al panel: no demora la página.
+  else if (usedPanel()) authStore.restoreSession()
   if (to.meta.requiresAuth && !authStore.isAuthenticated) {
     next({ name: 'login' })
   } else if (to.meta.requiresGuest && authStore.isAuthenticated) {

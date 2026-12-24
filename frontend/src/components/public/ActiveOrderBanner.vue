@@ -22,9 +22,14 @@ const order = ref(null);
 const labels = { pending: 'Recibido', confirmed: 'En preparación', ready: '¡Listo para retirar!' };
 const label = computed(() => labels[order.value?.status] ?? '');
 
+// Se consulta como mucho una vez por minuto, no en cada pantalla que abre el cliente.
+let checked = { token: null, at: 0 };
+
 async function refresh() {
   const [latest] = trackedOrders();
   if (!latest) { order.value = null; return; }
+  if (checked.token === latest.token && Date.now() - checked.at < 60000) return;
+  checked = { token: latest.token, at: Date.now() };
   try {
     const { data } = await api.get(`/public/orders/${latest.token}`);
     if (['delivered', 'cancelled'].includes(data.data.status)) {

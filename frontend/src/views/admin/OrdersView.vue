@@ -2,8 +2,9 @@
   <section class="mx-auto max-w-3xl">
     <div class="mb-4 flex flex-wrap items-baseline justify-between gap-2">
       <h1 class="text-2xl font-bold tracking-tight">{{ isDemo ? 'Pedidos de prueba' : 'Pedidos' }}</h1>
-      <p class="text-xs text-gray-500">Se actualiza solo</p>
+      <p class="text-xs text-gray-500">{{ updates }}</p>
     </div>
+    <OrderAlerts />
     <p v-if="error" role="alert" class="mb-3 rounded-xl bg-red-50 p-3 text-sm text-red-800">{{ error }}</p>
     <p v-if="isLoading" role="status" class="py-4 text-sm text-gray-600">Cargando pedidos…</p>
     <div v-else-if="!orders.length" class="rounded-2xl border border-gray-200 bg-white p-5">
@@ -65,6 +66,10 @@
         </div>
       </li>
     </ul>
+    <button v-if="showing === 'finished' && ordersStore.nextBefore" type="button" :disabled="loadingOlder"
+      class="mt-4 min-h-12 w-full rounded-xl border border-gray-300 bg-white px-4 font-semibold text-gray-800 hover:bg-gray-50 disabled:opacity-50" @click="loadOlder">
+      {{ loadingOlder ? 'Cargando…' : 'Ver más viejos' }}
+    </button>
     </template>
   </section>
 </template>
@@ -73,6 +78,8 @@
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue';
 import api from '../../services/api';
 import { isDemo } from '../../services/demoMode';
+import OrderAlerts from '../../components/admin/OrderAlerts.vue';
+import { alerts } from '../../services/orderAlerts';
 import { useOrdersStore } from '../../stores/orders';
 import { ClockIcon, ExclamationTriangleIcon } from '@heroicons/vue/24/outline';
 import { formatPickup } from '../../services/pickup';
@@ -93,6 +100,20 @@ function pickupInfo(order) {
 const ordersStore = useOrdersStore();
 const orders = computed(() => ordersStore.orders);
 const isLoading = computed(() => !ordersStore.loaded);
+const updates = computed(() => !ordersStore.resting ? 'Se actualiza solo'
+  : alerts.status === 'on' ? 'En reposo · se actualiza cuando entra un pedido' : 'En reposo · se actualiza cada 10 minutos o al tocar');
+const loadingOlder = ref(false);
+async function loadOlder() {
+  loadingOlder.value = true;
+  actionError.value = '';
+  try {
+    await ordersStore.loadOlder();
+  } catch {
+    actionError.value = 'No se pudieron cargar los pedidos más viejos. Probá de nuevo.';
+  } finally {
+    loadingOlder.value = false;
+  }
+}
 const busy = ref(null);
 // Pedido que espera la confirmación para cancelarse.
 const cancelling = ref(null);
@@ -123,10 +144,9 @@ const visibleOrders = computed(() => showing.value === 'active'
   ? sortedOrders.value.filter(order => !isFinished(order))
   : orders.value.filter(isFinished).sort((left, right) => owesPayment(right) - owesPayment(left) || right.id - left.id));
 const tabs = computed(() => {
-  const finished = orders.value.filter(isFinished).length;
   return [
-    { id: 'active', label: 'Activos', count: orders.value.length - finished },
-    { id: 'finished', label: 'Terminados', count: finished }
+    { id: 'active', label: 'Activos', count: orders.value.filter(order => !isFinished(order)).length },
+    { id: 'finished', label: 'Terminados', count: ordersStore.finishedTotal }
   ];
 });
 function show(tab) {
@@ -164,6 +184,7 @@ async function changeOrder(order, action) {
   try {
     const { data } = await api.patch(`/orders/${order.id}`, { action });
     ordersStore.replace(data.data);
+    if (['cancel', 'deliver'].includes(action)) ordersStore.finishedTotal++;
     if (action === 'cancel') cancelling.value = null;
     // Al terminar sale de Activos: se avisa dónde quedó.
     if (action === 'cancel') notice.value = `Pedido #${order.id} cancelado. Quedó en Terminados.`;
