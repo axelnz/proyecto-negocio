@@ -8,7 +8,7 @@ const shopSettings = {
   business_name: 'Almacen Montt',
   whatsapp_number: '',
   opening_hours: DEFAULT_HOURS,
-  order_tracking: false,
+  order_tracking: true,
   pickup_details: '',
   show_out_of_stock: true
 };
@@ -38,7 +38,9 @@ function upgrade(database) {
   if (version < 1) addExtrasExamples(database);
   if (version < 2) addIceCreamExamples(database);
   if (version < 3) addOptionPhotosExample(database);
-  database.previewVersion = 3;
+  // Igual que en la tienda real.
+  if (version < 4) database.settings.order_tracking = true;
+  database.previewVersion = 4;
   return database;
 }
 

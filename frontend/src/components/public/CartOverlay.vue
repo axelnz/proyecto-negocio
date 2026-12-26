@@ -221,7 +221,7 @@ async function checkout() {
     if (lastRequest?.fingerprint !== fingerprint) lastRequest = { fingerprint, id: crypto.randomUUID() };
     const { data } = await api.post('/public/orders', { ...payload, request_id: lastRequest.id });
     const token = lastRequest.id;
-    rememberOrder(token, data.data.id);
+    rememberOrder(token, { ...data.data, pickup_at: data.data.pickup_at ?? payload.pickup_at });
     notifyShop(token, data.data);
     lastRequest = undefined;
     cartStore.clearCart();
