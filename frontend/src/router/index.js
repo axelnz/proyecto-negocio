@@ -17,6 +17,7 @@ const router = createRouter({
       children: [
         { path: '', name: 'home', component: () => import('../views/public/HomeView.vue') },
         { path: 'products/:id', name: 'product-detail', component: () => import('../views/public/ProductDetailView.vue') },
+        { path: 'mis-pedidos', name: 'my-orders', component: () => import('../views/public/MyOrdersView.vue') },
         { path: 'pedido/:token', name: 'order-tracking', component: () => import('../views/public/OrderTrackingView.vue') }
       ]
     },

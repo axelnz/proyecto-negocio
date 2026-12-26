@@ -1,6 +1,6 @@
 <template>
   <section class="mx-auto max-w-md">
-    <p v-if="!order && !error" role="status" class="py-10 text-center text-gray-600">Buscando su pedido…</p>
+    <p v-if="!order && !error" role="status" class="py-10 text-center text-gray-600">Buscando tu pedido…</p>
 
     <div v-else-if="error" class="rounded-3xl border border-gray-200 bg-white p-6 text-center">
       <p class="font-semibold">{{ error }}</p>
@@ -34,7 +34,7 @@
       <div class="space-y-4 px-5 py-5 sm:px-7">
         <p v-if="order.pickup_at && ['pending', 'confirmed', 'ready'].includes(order.status)"
           class="flex items-center gap-2 rounded-xl bg-gray-50 px-3 py-2.5 text-sm font-semibold text-gray-800">
-          <ClockIcon class="h-5 w-5 text-primary-600" aria-hidden="true" /> Retira {{ formatPickup(order.pickup_at) }} hs
+          <ClockIcon class="h-5 w-5 text-primary-600" aria-hidden="true" /> Retirás {{ formatPickup(order.pickup_at) }} hs
           <span v-if="pickupDetails" class="font-normal text-gray-600">· {{ pickupDetails }}</span>
         </p>
 
@@ -51,11 +51,12 @@
 
         <div class="flex flex-wrap gap-2 pt-1">
           <button type="button" class="min-h-11 flex-1 rounded-xl border border-gray-300 px-3 text-sm font-semibold hover:bg-gray-50" @click="copyLink">
-            {{ copied ? 'Link copiado ✓' : 'Copiar link del pedido' }}
+            {{ copied ? 'Link copiado ✓' : 'Copiar link' }}
           </button>
           <router-link to="/" class="flex min-h-11 flex-1 items-center justify-center rounded-xl bg-primary-600 px-3 text-sm font-semibold text-white hover:bg-primary-700">Volver a la tienda</router-link>
         </div>
-        <p v-if="!finished" class="text-center text-xs text-gray-500">{{ resting ? 'En pausa. Toque la pantalla para ver cómo sigue su pedido.' : 'Esta página se actualiza sola. Guarde el link para volver cuando quiera.' }}</p>
+        <router-link v-if="trackedOrders.length > 1" :to="{ name: 'my-orders' }" class="flex min-h-11 items-center justify-center font-semibold text-primary-700 underline">Ver todos mis pedidos</router-link>
+        <p v-if="!finished" class="text-center text-sm text-gray-700">{{ resting ? 'En pausa. Tocá la pantalla para ver cómo sigue tu pedido.' : 'Se actualiza sola. Para volver a verla, entrá a la tienda y tocá “Mi pedido”.' }}</p>
       </div>
     </article>
   </section>
@@ -64,10 +65,11 @@
 <script setup>
 import { computed, inject, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
-import { CheckCircleIcon, CheckIcon, ClockIcon, FaceSmileIcon, ShoppingBagIcon, XCircleIcon } from '@heroicons/vue/24/outline';
+import { CheckIcon, ClockIcon } from '@heroicons/vue/24/outline';
 import api from '../../services/api';
 import { formatPickup } from '../../services/pickup';
-import { forgetOrder } from '../../services/trackedOrders';
+import { orderMessage } from '../../services/orderStatus';
+import { rememberOrder, trackedOrders } from '../../services/trackedOrders';
 import { itemLine } from '../../services/productExtras';
 
 // Página de seguimiento: se abre con el código del pedido (link) y consulta el estado cada pocos segundos.
@@ -87,15 +89,8 @@ const stages = [
   { status: 'ready', label: 'Listo' },
   { status: 'delivered', label: 'Entregado' }
 ];
-const messages = {
-  pending: { title: 'Recibimos su pedido', text: 'En breve lo confirmamos.', icon: ShoppingBagIcon, tone: 'bg-primary-50 text-primary-900' },
-  confirmed: { title: 'Su pedido está en preparación', text: 'Le avisamos acá cuando esté listo.', icon: ShoppingBagIcon, tone: 'bg-primary-50 text-primary-900' },
-  ready: { title: '¡Su pedido está listo para retirar!', text: 'Lo esperamos.', icon: CheckCircleIcon, tone: 'bg-green-700 text-white ready' },
-  delivered: { title: '¡Gracias por su compra!', text: 'El pedido ya fue entregado.', icon: FaceSmileIcon, tone: 'bg-gray-50 text-gray-900' },
-  cancelled: { title: 'El pedido fue cancelado', text: 'Si tiene dudas, consulte con la tienda.', icon: XCircleIcon, tone: 'bg-gray-100 text-gray-800' }
-};
 
-const current = computed(() => messages[order.value?.status] ?? messages.pending);
+const current = computed(() => orderMessage(order.value?.status));
 const stageIndex = computed(() => stages.findIndex(stage => stage.status === order.value?.status));
 const finished = computed(() => ['delivered', 'cancelled'].includes(order.value?.status));
 const pickupDetails = computed(() => settings?.pickup_details ?? '');
@@ -119,17 +114,28 @@ function celebrate() {
 }
 
 async function load() {
+  const { token } = route.params;
   try {
-    const { data } = await api.get(`/public/orders/${route.params.token}`);
+    const { data } = await api.get(`/public/orders/${token}`);
+    if (token !== route.params.token) return;
     const previous = order.value?.status;
     order.value = data.data;
     error.value = '';
     if (previous && previous !== 'ready' && data.data.status === 'ready') celebrate();
-    if (finished.value) forgetOrder(route.params.token);
+    // También la recuerda quien abre el link en otro celular. Acá el cliente ya ve si se canceló.
+    rememberOrder(token, data.data, data.data.status === 'cancelled');
   } catch (problem) {
-    if (!order.value) error.value = problem.response?.status === 404 ? 'No encontramos este pedido. Revise el link.' : 'No pudimos cargar el pedido. Pruebe de nuevo en un momento.';
+    if (!order.value) error.value = problem.response?.status === 404 ? 'No encontramos este pedido. Revisá el link.' : 'No pudimos cargar el pedido. Probá de nuevo en un momento.';
   }
 }
+
+// Al pasar de un pedido a otro la página es la misma.
+watch(() => route.params.token, token => {
+  if (!token) return;
+  order.value = null;
+  error.value = '';
+  load();
+});
 
 let timer;
 let lastTouch = Date.now();
@@ -151,6 +157,7 @@ onMounted(() => {
   document.addEventListener('visibilitychange', onVisible);
 });
 onUnmounted(() => {
+  document.title = settings?.business_name ?? document.title;
   clearInterval(timer);
   window.removeEventListener('pointerdown', onTouch);
   document.removeEventListener('visibilitychange', onVisible);

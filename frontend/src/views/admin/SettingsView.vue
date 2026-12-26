@@ -69,7 +69,7 @@
           <input v-model="form.order_tracking" type="checkbox" class="mt-0.5 h-5 w-5 accent-primary-600" />
           <span>
             <span class="block font-semibold text-gray-800">Página de seguimiento del pedido</span>
-            <span class="block text-gray-600">Al hacer el pedido, el cliente ve una página que se actualiza sola: en preparación, listo para retirar y entregado. Apagada, solo ve el número de pedido.</span>
+            <span class="block text-gray-600">Al hacer el pedido, el cliente ve una página que se actualiza sola: en preparación, listo para retirar y entregado. También puede volver a verlo desde “Mi pedido”, sin cuenta. Apagada, solo ve el número de pedido.</span>
           </span>
         </label>
       </SettingsSection>
